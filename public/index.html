@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>NexGrowth – WhatsApp Bulk Sender</title>
-<meta name="description" content="NexGrowth WhatsApp Bulk Sender: send a personalised WhatsApp message to a list of contacts, now or on a schedule." />
+<title>NexGrowth – WhatsApp & Telegram Bulk Sender</title>
+<meta name="description" content="NexGrowth Bulk Sender: send a personalised WhatsApp or Telegram message to a list of contacts, now or on a schedule." />
 <meta name="theme-color" content="#554FC3" />
 <link rel="icon" href="/brand/favicon.ico" sizes="any" />
 <link rel="icon" href="/brand/app-icon-32.png" type="image/png" sizes="32x32" />
@@ -133,11 +133,28 @@
 
   /* ---------- Layout ---------- */
   main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
-  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "s1 pv" "s2 pv" "s3 pv"; gap: 16px; align-items: start; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "ch ch" "s1 pv" "s2 pv" "s3 pv"; gap: 16px; align-items: start; }
+  .channel-bar { grid-area: ch; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .channel-bar .lbl { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .channel-bar .chseg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 3px; gap: 2px; }
+  .channel-bar .chseg button { border: 0; border-radius: 99px; padding: 7px 16px; background: transparent; font-weight: 600; }
+  .channel-bar .chseg button.active { background: var(--accent); color: var(--on-accent); }
+  .channel-bar .ch-note { font-size: 12px; color: var(--muted); }
+  .ch-tag { display: inline-block; width: fit-content; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: #e7f8ee; color: #1a7f45; white-space: nowrap; }
+  .ch-tag.tg { background: #e6f2fb; color: #1d6fb3; }
+  .tg-list { max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
+  .tg-list label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: 0; border-bottom: 1px solid var(--line); cursor: pointer; font-weight: 400; }
+  .tg-list label:last-child { border-bottom: 0; }
+  .tg-list label:hover { background: var(--card-2); }
+  .tg-list input { width: auto; flex: none; }
+  .tg-list .who { flex: 1; min-width: 0; }
+  .tg-list .who small { display: block; color: var(--muted); font-size: 12px; }
+  .tg-steps { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+  .tg-steps li { margin: 3px 0; }
   #step1 { grid-area: s1; } #step2 { grid-area: s2; } #step3 { grid-area: s3; }
   .phone-col { grid-area: pv; position: sticky; top: 76px; }
   @media (max-width: 960px) {
-    .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "s1" "s2" "pv" "s3"; }
+    .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "ch" "s1" "s2" "pv" "s3"; }
     .phone-col { position: static; }
   }
 
@@ -230,6 +247,7 @@
   .dnc-list { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
   .dnc-list table td { white-space: normal; }
   #dncModal form { max-width: 560px; }
+  #tgModal form { max-width: 560px; }
   #campEditModal form { max-width: 560px; }
   #kpiModal form { max-width: 720px; }
   .kpi-sec { margin-top: 16px; }
@@ -311,7 +329,7 @@
       <source srcset="/brand/logo-on-dark.svg" media="(prefers-color-scheme: dark)" />
       <img class="login-logo" src="/brand/logo-on-light.svg" alt="NexGrowth Partner" />
     </picture>
-    <div class="login-sub">WhatsApp Bulk Sender</div>
+    <div class="login-sub">WhatsApp &amp; Telegram Bulk Sender</div>
     <div id="loginFields">
       <label for="loginUser">Username</label>
       <input id="loginUser" autocomplete="username" autocapitalize="none" spellcheck="false" required />
@@ -405,12 +423,12 @@
     <div class="brand">
       <img src="/brand/mark.svg" alt="" width="32" height="32" />
       <span class="wordmark" aria-label="NexGrowth">Ne<span class="x">x</span>Growth</span>
-      <span class="product">WhatsApp<br>Bulk Sender</span>
+      <span class="product">WhatsApp · Telegram<br>Bulk Sender</span>
     </div>
     <nav class="views" id="viewNav">
       <button data-view="send" class="active">Send</button>
       <button data-view="campaigns">Campaigns<span class="count hidden" id="campCount"></span></button>
-      <button data-view="setup" class="hidden" id="setupTab">Setup<span class="badge-dot hidden" id="setupBadge" title="WhatsApp Cloud API not set up yet">!</span></button>
+      <button data-view="setup" class="hidden" id="setupTab">Setup<span class="badge-dot hidden" id="setupBadge" title="Something to set up">!</span></button>
       <button data-view="users" class="hidden" id="usersTab">Users<span class="badge-dot hidden" id="reqBadge" title="Password reset requests waiting"></span></button>
     </nav>
     <div class="right">
@@ -430,6 +448,14 @@
 <main>
   <!-- ================= SEND VIEW ================= -->
   <div id="viewSend" class="layout">
+    <div class="channel-bar">
+      <span class="lbl">Send with</span>
+      <div class="chseg" id="channelSeg" role="tablist" aria-label="Messenger">
+        <button type="button" data-ch="whatsapp" class="active" role="tab">🟢 WhatsApp</button>
+        <button type="button" data-ch="telegram" role="tab">✈️ Telegram</button>
+      </div>
+      <span class="ch-note" id="chNote"></span>
+    </div>
 
     <!-- Step 1: Contacts -->
     <section class="card" id="step1">
@@ -444,6 +470,8 @@
         <a id="downloadSample" href="/contacts.sample.csv" download="contacts-sample.csv">⬇ Download sample CSV</a>
         <span class="sep">|</span>
         <button id="loadSample">Try with sample contacts</button>
+        <span class="sep tg-only hidden">|</span>
+        <button id="tgPickBtn" class="tg-only hidden"><b>📇 Pick from my Telegram chats</b></button>
         <span class="sep dnc-only hidden">|</span>
         <button id="dncOpen" class="dnc-only hidden">🚫 Do-not-contact list <span id="dncCount"></span></button>
       </div>
@@ -542,7 +570,7 @@ This is a quick update from our team. Reply STOP if you don't want these message
 
       <!-- Manual -->
       <div id="manualControls">
-        <ol class="guide">
+        <ol class="guide" id="manualGuide">
           <li>Click <b>&nbsp;Open next chat</b></li>
           <li>Press <b>&nbsp;Send</b> in WhatsApp</li>
           <li>Close that tab (Ctrl+W) and repeat</li>
@@ -561,7 +589,7 @@ This is a quick update from our team. Reply STOP if you don't want these message
 
       <!-- Automatic -->
       <div id="apiControls" class="hidden">
-        <div class="notice hidden" id="apiSetupNote">Automatic sending needs the WhatsApp Cloud API to be set up. Until then, use Manual.
+        <div class="notice hidden" id="apiSetupNote"><span id="apiSetupText">Automatic sending needs the WhatsApp Cloud API to be set up. Until then, use Manual.</span>
           <span id="setupLinkWrap"><br><button type="button" class="link" id="openSetupBtn">Open the setup guide →</button></span>
           <span id="setupAskAdmin" class="hidden"><br>Ask your admin to set it up.</span></div>
         <div class="send-main">
@@ -627,7 +655,7 @@ This is a quick update from our team. Reply STOP if you don't want these message
     <div class="page-head">
       <div>
         <h2>Campaigns</h2>
-        <p>Saved broadcasts. With the Cloud API set up, each one sends by itself at its time.</p>
+        <p>Saved WhatsApp and Telegram broadcasts. Once the messenger is set up, each one sends by itself at its time.</p>
       </div>
       <div class="right"><button class="primary" id="newCampaign">＋ New campaign</button></div>
     </div>
@@ -676,8 +704,8 @@ This is a quick update from our team. Reply STOP if you don't want these message
   <div id="viewSetup" class="hidden">
     <div class="page-head">
       <div>
-        <h2>WhatsApp Cloud API setup</h2>
-        <p>Automatic sending and scheduled campaigns use Meta's official WhatsApp Cloud API. Setting it up takes about 20 minutes and is free to start.</p>
+        <h2>Setup</h2>
+        <p>Connect the messengers you send with. <b>Telegram</b> takes about 5 minutes (your own account). <b>WhatsApp</b> automatic sending uses Meta's Cloud API (about 20 minutes, free to start).</p>
       </div>
     </div>
 
@@ -686,6 +714,48 @@ This is a quick update from our team. Reply STOP if you don't want these message
       <section class="card">
         <h3 class="sec">Status</h3>
         <ul class="checklist" id="setupChecklist"></ul>
+
+        <div class="test-box" id="tgBox" style="margin-top:4px">
+          <h3 class="sec">✈️ Telegram account</h3>
+          <div id="tgStatus" class="conn info" style="margin-top:0">Loading…</div>
+          <div id="tgStep1" class="hidden">
+            <ol class="tg-steps">
+              <li>Open <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a>, log in with the phone number of the Telegram account you send from.</li>
+              <li>Click <b>API development tools</b>, fill in any app name (e.g. <i>NexGrowth</i>) and short name, click <b>Create application</b>.</li>
+              <li>Copy <b>App api_id</b> and <b>App api_hash</b> into the boxes below.</li>
+            </ol>
+            <div class="row" style="margin-top:8px">
+              <div style="width:130px"><label for="tgApiId" style="margin-top:0">api_id</label><input id="tgApiId" inputmode="numeric" placeholder="1234567" autocomplete="off" spellcheck="false" /></div>
+              <div class="grow"><label for="tgApiHash" style="margin-top:0">api_hash</label>
+                <div class="pw-wrap"><input id="tgApiHash" type="password" placeholder="32 letters and digits" autocomplete="off" spellcheck="false" /><button type="button" class="pw-eye" data-for="tgApiHash" aria-label="Show api_hash">👁</button></div></div>
+            </div>
+            <label for="tgPhone">Phone number of that Telegram account</label>
+            <div class="row">
+              <input id="tgPhone" class="grow" inputmode="tel" placeholder="+91 98765 43210" autocomplete="off" />
+              <button type="button" class="primary" id="tgSendCode">Send code</button>
+            </div>
+          </div>
+          <div id="tgStep2" class="hidden">
+            <div class="hint" id="tgCodeNote" style="margin-top:0"></div>
+            <label for="tgCode">Login code</label>
+            <input id="tgCode" inputmode="numeric" placeholder="12345" autocomplete="one-time-code" maxlength="10" />
+            <div id="tgPwWrap" class="hidden">
+              <label for="tgPw">2-step verification password <span class="hint" id="tgPwHint" style="font-weight:400"></span></label>
+              <div class="pw-wrap"><input id="tgPw" type="password" autocomplete="off" /><button type="button" class="pw-eye" data-for="tgPw" aria-label="Show password">👁</button></div>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <button type="button" id="tgRestart">Start over</button>
+              <button type="button" class="primary grow" id="tgConnect">Connect</button>
+            </div>
+          </div>
+          <div id="tgStep3" class="hidden">
+            <div class="row" style="margin-top:8px">
+              <button type="button" class="danger" id="tgLogout">Disconnect</button>
+            </div>
+          </div>
+          <div class="st-failed" id="tgErr" style="font-size:13px;margin-top:6px"></div>
+          <p class="hint" style="margin-bottom:0">The login is saved encrypted. Everyone in this app sends from this account and can see its chat list when picking contacts. Send only to people you already chat with: messaging strangers in bulk gets Telegram accounts limited.</p>
+        </div>
 
         <div class="wa-settings">
           <h3 class="sec">WhatsApp settings</h3>
@@ -929,6 +999,29 @@ This is a quick update from our team. Reply STOP if you don't want these message
   </form>
 </div>
 
+<!-- Pick contacts from your Telegram chats -->
+<div id="tgModal" class="login hidden">
+  <form id="tgForm" class="card" novalidate>
+    <div class="row" style="align-items:flex-start">
+      <div class="grow">
+        <h2 style="margin:0">📇 Pick from my Telegram chats</h2>
+        <p class="hint" style="margin-top:4px" id="tgFrom">People you already chat with, newest first.</p>
+      </div>
+      <button type="button" id="tgClose" aria-label="Close">✕</button>
+    </div>
+    <div class="row">
+      <input id="tgSearch" class="grow" placeholder="Search name, @username or number" />
+      <button type="button" id="tgAll">Select all shown</button>
+      <button type="button" id="tgNone">Clear</button>
+    </div>
+    <div class="tg-list" id="tgList"><div class="hint" style="padding:12px">Loading your chats…</div></div>
+    <div class="row" style="margin-top:12px">
+      <span class="stats grow" id="tgCount"></span>
+      <button type="submit" class="primary" id="tgUse" disabled>Use selected</button>
+    </div>
+  </form>
+</div>
+
 <!-- Do-not-contact list -->
 <div id="dncModal" class="login hidden">
   <form id="dncForm" class="card" novalidate>
@@ -972,6 +1065,33 @@ let contacts = [];   // [{ phone, data:{...}, status, note }]
 let headers = [];
 let mode = "manual";
 let stopFlag = false;
+let channel = "whatsapp"; // "whatsapp" | "telegram"
+try { if (localStorage.getItem("ng_channel") === "telegram") channel = "telegram"; } catch {}
+const isTg = () => channel === "telegram";
+const chName = () => (isTg() ? "Telegram" : "WhatsApp");
+// WhatsApp templates only exist in WhatsApp automatic mode
+const useTemplate = () => !isTg() && mode === "api" && document.getElementById("apiType").value === "template";
+// How a contact is shown: +number, @username, or "Telegram chat"
+function who(c) {
+  if (c.phone) return "+" + c.phone;
+  if (c.tg && c.tg.startsWith("@")) return c.tg;
+  if (c.data?.username) return "@" + String(c.data.username).replace(/^@/, "");
+  return "Telegram chat";
+}
+// Do-not-contact key (same rule as the server): the number, else tg:<id or username>
+function dncKeyOf(c) {
+  if (c.phone) return c.phone;
+  const m = /^u:(\d+):/.exec(c.tg || "");
+  if (m) return "tg:" + m[1];
+  return c.tg ? "tg:" + c.tg.replace(/^@/, "").toLowerCase() : "";
+}
+function dncKeysOf(c) {
+  const keys = c.phone ? [c.phone] : [];
+  const m = /^u:(\d+):/.exec(c.tg || "");
+  if (m) keys.push("tg:" + m[1]); else if ((c.tg || "").startsWith("@")) keys.push("tg:" + c.tg.slice(1).toLowerCase());
+  return keys;
+}
+const fmtKey = (k) => (String(k).startsWith("tg:") ? "Telegram " + (/^tg:\d+$/.test(k) ? "#" + k.slice(3) : "@" + k.slice(3)) : "+" + k);
 
 // ---------- Login and server config ----------
 let cfg = { platform: "local", maxUpload: { image: 5 * 1048576, document: 100 * 1048576 } };
@@ -1144,10 +1264,7 @@ async function loadConfig() {
   try {
     cfg = await (await rawFetch("/api/config")).json();
   } catch { $("apiBadge").textContent = "Server not reachable"; return; }
-  const b = $("apiBadge");
-  b.textContent = cfg.apiConfigured ? `⚡ Automatic ready (${cfg.phoneNumberId})` : "✋ Manual mode";
-  b.title = cfg.apiConfigured ? "WhatsApp Cloud API is set up" : "WhatsApp Cloud API not set up: automatic sending is off";
-  b.classList.toggle("off", !cfg.apiConfigured);
+  updateBadge();
   // account menu and admin-only Users tab
   const me = cfg.user;
   const showMenu = Boolean(cfg.authRequired && cfg.loggedIn && me);
@@ -1221,18 +1338,30 @@ function loadContacts() {
   if (rows.length < 2) { $("contactInfo").textContent = "Need a header row and at least one contact."; return; }
   headers = rows[0].map(h => h.trim().toLowerCase());
   const pi = headers.findIndex(h => ["phone", "mobile", "number", "whatsapp"].includes(h));
-  if (pi < 0) { $("contactInfo").textContent = "No 'phone' column found in headers."; return; }
+  const ui = headers.findIndex(h => ["username", "telegram_username", "tg_username"].includes(h));
+  const ti = headers.indexOf("telegram"); // picked chats: u:<id>:<hash>
+  if (!isTg() && pi < 0) { $("contactInfo").textContent = "No 'phone' column found in headers."; return; }
+  if (isTg() && pi < 0 && ui < 0 && ti < 0) { $("contactInfo").textContent = "Need a 'phone' or 'username' column (or pick from your Telegram chats)."; return; }
   const seen = new Set(); let dup = 0, bad = 0;
   contacts = [];
   for (const r of rows.slice(1)) {
     const data = {}; headers.forEach((h, i) => data[h] = (r[i] || "").trim());
-    const phone = normalizePhone(r[pi]);
-    if (phone.length < 8) { bad++; continue; }
-    if (seen.has(phone)) { dup++; continue; }
-    seen.add(phone);
-    contacts.push({ phone, data, status: "pending", note: "" });
+    let phone = pi >= 0 && String(r[pi] || "").trim() ? normalizePhone(r[pi]) : "";
+    if (phone.length < 8) phone = "";
+    let tg = "";
+    if (isTg()) {
+      const t = ti >= 0 ? String(r[ti] || "").trim() : "";
+      const u = ui >= 0 ? String(r[ui] || "").trim().replace(/^@/, "") : "";
+      if (/^u:\d+:-?\d+$/.test(t) || /^@[A-Za-z]\w{3,31}$/.test(t)) tg = t;
+      else if (/^[A-Za-z]\w{3,31}$/.test(u)) tg = "@" + u;
+    }
+    if (!phone && !tg) { bad++; continue; }
+    const key = tg || phone;
+    if (seen.has(key)) { dup++; continue; }
+    seen.add(key);
+    contacts.push({ phone, tg, data, status: "pending", note: "" });
   }
-  $("contactInfo").textContent = `${contacts.length} contacts loaded` + (dup ? `, ${dup} duplicates removed` : "") + (bad ? `, ${bad} invalid numbers skipped` : "") + ".";
+  $("contactInfo").textContent = `${contacts.length} contacts loaded` + (dup ? `, ${dup} duplicates removed` : "") + (bad ? `, ${bad} without a valid ${isTg() ? "number or username" : "number"} skipped` : "") + ".";
   applyDnc();
   renderChips(); render();
 }
@@ -1257,7 +1386,7 @@ function fill(tpl, c) {
 function messageFor(c) {
   const a = currentAttachment();
   const prefix = a ? `${a.kind === "image" ? "🖼" : "📄"} ${a.name}\n` : "";
-  if (mode === "api" && $("apiType").value === "template") {
+  if (useTemplate()) {
     const params = tplParams(c);
     return prefix + `[template: ${$("tplName").value}]` + (params.length ? " " + params.join(" | ") : "");
   }
@@ -1275,7 +1404,7 @@ function tplParams(c) {
 
 function renderChips() {
   $("chips").innerHTML = "";
-  headers.forEach(h => {
+  headers.filter(h => h !== "telegram").forEach(h => {
     const b = document.createElement("button");
     b.className = "chip"; b.textContent = `{${h}}`;
     b.onclick = () => { const t = $("msg"); const p = t.selectionStart; t.value = t.value.slice(0, p) + `{${h}}` + t.value.slice(t.selectionEnd); t.focus(); render(); };
@@ -1294,7 +1423,7 @@ function render() {
   tb.innerHTML = contacts.map((c, i) => `
     <tr>
       <td>${i + 1}</td>
-      <td>+${esc(c.phone)}</td>
+      <td>${esc(who(c))}</td>
       <td>${esc(c.data.name || "")}</td>
       <td class="msg">${esc(messageFor(c)).slice(0, 200)}</td>
       <td class="st-${c.dnc ? "dnc" : c.status}" title="${esc(c.note)}">${c.dnc ? "🚫 do not contact" : c.status}${c.note && c.status === "failed" ? " ⓘ" : ""}</td>
@@ -1310,8 +1439,8 @@ $("tbody").addEventListener("click", (e) => {
   if (s !== undefined) { const c = contacts[s]; if (c.dnc) return; c.status = c.status === "skipped" ? "pending" : "skipped"; render(); }
   if (d !== undefined) {
     const c = contacts[d];
-    if (!confirm(`Add ${c.data.name || "this contact"} (+${c.phone}) to the do-not-contact list?\n\nThey'll be skipped in every list and campaign from now on.`)) return;
-    addToDnc([{ phone: c.phone, name: c.data.name || "" }], "Marked while sending").then(r => { if (r) toast(`${c.data.name || "+" + c.phone} won't be contacted again`); });
+    if (!confirm(`Add ${c.data.name || "this contact"} (${who(c)}) to the do-not-contact list?\n\nThey'll be skipped in every list and campaign from now on.`)) return;
+    addToDnc([{ phone: dncKeyOf(c), name: c.data.name || "" }], "Marked while sending").then(r => { if (r) toast(`${c.data.name || who(c)} won't be contacted again`); });
   }
 });
 
@@ -1324,7 +1453,12 @@ function updateStats() {
 }
 
 ["msg", "tplName", "tplParams", "apiType"].forEach(id => $(id).addEventListener("input", render));
-$("apiType").addEventListener("change", () => { $("tplBlock").classList.toggle("hidden", $("apiType").value !== "template"); $("textBlock").classList.toggle("hidden", $("apiType").value === "template"); render(); });
+function applyMessageUi() {
+  $("apiOpts").classList.toggle("hidden", mode !== "api" || isTg());
+  $("tplBlock").classList.toggle("hidden", $("apiType").value !== "template");
+  $("textBlock").classList.toggle("hidden", useTemplate());
+}
+$("apiType").addEventListener("change", () => { applyMessageUi(); render(); });
 
 // ---------- Attachment ----------
 let attachment = null; // { file, kind: "image"|"document", mediaId, url }
@@ -1372,16 +1506,18 @@ function renderAttachment() {
     : `<div class="icon">${a.kind === "image" ? "🖼" : "📄"}</div>`;
   box.innerHTML = `${thumb}<div class="meta"><b>${esc(a.name)}</b><br>${a.kind}${a.source === "file" ? " · " + fmtSize(attachment.file.size) : " · link"}</div>`;
 
-  const isTpl = $("apiType").value === "template";
-  $("attHint").textContent = mode === "api"
+  const isTpl = useTemplate();
+  $("attHint").textContent = mode === "api" && isTg()
+    ? "The message above is sent as the file's caption (up to 1024 characters)."
+    : mode === "api"
     ? (isTpl ? "Template mode: the attachment goes in the template header, so the template must have an IMAGE or DOCUMENT header."
              : "Free text mode: the message above is sent as the caption (up to 1024 characters).")
     : "";
   $("manualAttHint").textContent = a.source === "link"
     ? "The link is added to the end of the message."
     : a.kind === "image"
-      ? "WhatsApp links can't carry files: after a chat opens, click Copy image and press Ctrl+V in the chat."
-      : "WhatsApp links can't carry files: after a chat opens, attach the document with the 📎 button.";
+      ? `${chName()} links can't carry files: after a chat opens, click Copy image and press Ctrl+V in the chat.`
+      : `${chName()} links can't carry files: after a chat opens, attach the document with the 📎 button.`;
 }
 
 // Copy the image to the clipboard as PNG (the only image type browsers can copy)
@@ -1404,6 +1540,27 @@ $("copyImg").onclick = async () => {
     setTimeout(() => $("copyImg").textContent = "Copy image", 1500);
   } catch (e) { alert("Could not copy the image: " + e.message); }
 };
+
+// Telegram: upload the file to this app once; the server sends it from the Telegram account
+async function mediaForTelegram() {
+  const a = currentAttachment();
+  if (!a) return null;
+  if (a.source === "link") {
+    if (!/^https:\/\//i.test(a.link)) throw new Error("The attachment link must start with https://");
+    return { kind: a.kind, link: a.link, filename: a.name };
+  }
+  if (!attachment.tgUploadId) {
+    $("stats").textContent = `Uploading ${attachment.file.name}…`;
+    const r = await (await fetch("/api/campaigns/upload", {
+      method: "POST",
+      headers: { "Content-Type": attachment.file.type || "application/octet-stream", "X-Filename": encodeURIComponent(attachment.file.name) },
+      body: attachment.file,
+    })).json();
+    if (!r.ok) throw new Error("Upload failed: " + r.error);
+    attachment.tgUploadId = r.uploadId;
+  }
+  return { uploadId: attachment.tgUploadId };
+}
 
 // Upload the file once (API mode) and return the media object for /api/send
 async function mediaForApi() {
@@ -1431,16 +1588,23 @@ $("modeTabs").addEventListener("click", (e) => {
   const m = e.target.dataset.mode; if (!m) return;
   mode = m;
   [...$("modeTabs").children].forEach(b => b.classList.toggle("active", b.dataset.mode === m));
-  $("apiOpts").classList.toggle("hidden", m !== "api");
   $("manualControls").classList.toggle("hidden", m !== "manual");
   $("apiControls").classList.toggle("hidden", m !== "api");
-  $("textBlock").classList.toggle("hidden", m === "api" && $("apiType").value === "template");
+  applyMessageUi();
   render();
 });
 
 // ---------- Manual mode ----------
 // Chats open through real links (target=_blank), which pop-up blockers allow.
 function chatUrl(c) {
+  if (isTg()) {
+    // Telegram links can't carry the text: it's copied when the chat opens
+    const u = c.tg && c.tg.startsWith("@") ? c.tg.slice(1) : String(c.data?.username || "").replace(/^@/, "");
+    if (u) return `https://t.me/${u}`;
+    if (c.phone) return `https://t.me/+${c.phone}`;
+    const m = /^u:(\d+):/.exec(c.tg || "");
+    return m ? `tg://user?id=${m[1]}` : "#";
+  }
   const text = encodeURIComponent(manualText(c));
   return $("linkType").value === "web"
     ? `https://web.whatsapp.com/send?phone=${c.phone}&text=${text}`
@@ -1465,6 +1629,10 @@ function updateOpenNext() {
 
 // Mark a contact as opened, after the browser has followed the link
 function markOpened(i) {
+  // Telegram: put this contact's message on the clipboard (still inside the click, so the browser allows it)
+  if (isTg() && contacts[i]) {
+    navigator.clipboard?.writeText(manualText(contacts[i])).then(() => toast("Message copied: press Ctrl+V in the chat, then Enter")).catch(() => {});
+  }
   setTimeout(() => {
     const c = contacts[i]; if (!c) return;
     c.status = "sent"; c.note = "opened manually";
@@ -1511,7 +1679,7 @@ function gapMs() {
 // Problem with the current message setup, or null if it's ready to send
 function messageProblem() {
   if (!contacts.length) return "Load contacts first.";
-  const isTpl = mode === "api" && $("apiType").value === "template";
+  const isTpl = useTemplate();
   if (isTpl && !$("tplName").value.trim()) return "Enter a template name.";
   if (!isTpl && !currentAttachment() && !$("msg").value.trim()) return "Write a message or add an attachment.";
   return null;
@@ -1523,15 +1691,15 @@ async function runBroadcast() {
   if (running) return;
   const problem = messageProblem();
   if (problem) return fail(problem);
-  const isTpl = $("apiType").value === "template";
+  const isTpl = useTemplate();
   const todo = contacts.filter(c => c.status === "pending" || c.status === "failed");
   if (!todo.length) return fail("Nothing to send.");
-  if (!confirm(`Send to ${todo.length} contact(s) via Cloud API?`)) return;
+  if (!confirm(isTg() ? `Send to ${todo.length} contact(s) from your Telegram account?` : `Send to ${todo.length} contact(s) via Cloud API?`)) return;
 
   running = true; stopFlag = false;
   $("startBtn").disabled = true; $("stopBtn").disabled = false;
   let media = null;
-  try { media = await mediaForApi(); }
+  try { media = isTg() ? await mediaForTelegram() : await mediaForApi(); }
   catch (e) { running = false; $("startBtn").disabled = false; $("stopBtn").disabled = true; render(); return fail(e.message); }
   const batchSize = Math.max(0, Number($("batchSize").value) || 0);
   const batchPause = Math.max(0, Number($("batchPause").value) || 0) * 1000;
@@ -1539,12 +1707,20 @@ async function runBroadcast() {
   for (let k = 0; k < todo.length && !stopFlag; k++) {
     const c = todo[k];
     c.status = "sending"; c.note = ""; render();
-    const body = isTpl
+    const body = isTg()
+      ? { to: c.tg || c.phone, phone: c.phone, text: fill($("msg").value, c) }
+      : isTpl
       ? { to: c.phone, type: "template", template: { name: $("tplName").value.trim(), language: $("tplLang").value.trim(), params: tplParams(c) } }
       : { to: c.phone, type: "text", text: fill($("msg").value, c) };
     if (media) body.media = media;
     try {
-      const r = await (await fetch("/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+      const r = await (await fetch(isTg() ? "/api/telegram/send" : "/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+      if (r.floodWait != null) {
+        // Telegram asked to slow down: wait, then try this contact again
+        c.status = "pending"; render();
+        await wait((r.floodWait + 2) * 1000, "Telegram asked to slow down:");
+        k--; continue;
+      }
       c.status = r.ok ? "sent" : "failed"; c.note = r.ok ? (r.id || "") : r.error;
     } catch (e) { c.status = "failed"; c.note = e.message; }
     render();
@@ -1593,7 +1769,7 @@ $("campSave").onclick = async () => {
     if (!(t.getTime() > Date.now())) return alert("Pick a send time in the future.");
     at = t.toISOString();
   }
-  const isTpl = mode === "api" && $("apiType").value === "template";
+  const isTpl = useTemplate();
   const a = currentAttachment();
   const btn = $("campSave");
   btn.disabled = true;
@@ -1617,11 +1793,12 @@ $("campSave").onclick = async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name,
+        channel,
         schedule: { type, at, time: $("schedTime").value, every: Number($("schedEvery").value), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
         interval: { min: $("delayMin").value, max: $("delayMax").value, batchSize: $("batchSize").value, batchPause: $("batchPause").value },
         message: isTpl ? { type: "template", template: { name: $("tplName").value.trim(), language: $("tplLang").value.trim() } } : { type: "text" },
         media,
-        contacts: list.map(c => ({ phone: c.phone, name: c.data.name || "", text: fill($("msg").value, c), params: isTpl ? tplParams(c) : [] })),
+        contacts: list.map(c => ({ phone: c.phone, tg: c.tg || "", name: c.data.name || "", text: fill($("msg").value, c), params: isTpl ? tplParams(c) : [] })),
         // Kept so "Load into page" can put this campaign back on the page
         page: {
           headers, rows: list.map(c => headers.map(h => c.data[h] ?? "")),
@@ -1675,13 +1852,15 @@ function renderCampaigns(st) {
     box.innerHTML = `<div class="empty"><span class="title">No campaigns yet</span>Set up contacts and a message on the Send tab, then use <b>Save as a campaign</b>.</div>`;
     return;
   }
-  const warn = st.apiConfigured ? "" : `<div class="notice" style="grid-column:1/-1;margin:0">The WhatsApp Cloud API isn't set up yet, so campaigns are saved but not sent automatically (scheduled runs are skipped). Use <b>Load into page</b> to send one with Manual mode.</div>`;
+  const ready = (c) => (c.channel === "telegram" ? st.telegramReady : st.apiConfigured);
+  const waiting = [...new Set(st.campaigns.filter(c => !ready(c)).map(c => c.channel === "telegram" ? "Telegram account isn't connected" : "WhatsApp Cloud API isn't set up"))];
+  const warn = waiting.length ? `<div class="notice" style="grid-column:1/-1;margin:0">The ${waiting.join(" and the ")} yet, so those campaigns are saved but not sent automatically (scheduled runs are skipped). Use <b>Load into page</b> to send one with Manual mode.</div>` : "";
   box.innerHTML = warn + st.campaigns.map(c => {
     const what = c.message.type === "template" ? `template “${esc(c.message.template.name)}”` : "free text";
     const att = c.media ? ` · ${c.media.kind === "image" ? "🖼" : "📄"} ${esc(c.media.filename)}` : "";
     // Sending controls depend on the run's state: idle, queued, sending, or stopped (held)
     const id = c.id;
-    const noApi = !st.apiConfigured ? `disabled title="Needs the WhatsApp Cloud API settings"` : "";
+    const noApi = !ready(c) ? `disabled title="${c.channel === "telegram" ? "Connect the Telegram account on the Setup page first" : "Needs the WhatsApp Cloud API settings"}"` : "";
     const runButtons = c.held
       ? `<button class="primary" data-act="resume-run" data-id="${id}" ${noApi}>Resume sending</button>
          <button class="danger" data-act="cancel" data-id="${id}">Cancel</button>`
@@ -1696,7 +1875,7 @@ function renderCampaigns(st) {
       : `<button data-act="resume" data-id="${id}" ${c.finished && c.schedule.type === "once" ? "disabled title=\"One-time campaign already sent\"" : ""}>Resume schedule</button>`;
     return `
     <div class="srv">
-      <div class="head"><b>${esc(c.name)}</b><div class="stats">${campaignState(c)}</div></div>
+      <div class="head"><b>${esc(c.name)}</b> ${c.channel === "telegram" ? '<span class="ch-tag tg">✈️ Telegram</span>' : '<span class="ch-tag">🟢 WhatsApp</span>'}<div class="stats">${campaignState(c)}</div></div>
       <div class="stats">${c.contactsCount} contacts · ${what}${att} · ${schedText(c.schedule)}${c.createdBy && c.createdBy !== "local" ? ` · by ${esc(c.createdBy)}` : ""} · gap ${c.interval.min}–${c.interval.max}s${c.interval.batchSize ? `, pause ${c.interval.batchPause}s every ${c.interval.batchSize}` : ""}</div>
       ${c.sampleText ? `<div class="stats" style="margin-top:2px">“${esc(c.sampleText.slice(0, 90))}${c.sampleText.length > 90 ? "…" : ""}”</div>` : ""}
       <div class="row" style="margin-top:8px">
@@ -1704,7 +1883,7 @@ function renderCampaigns(st) {
         ${scheduleButton}
         <button data-act="edit" data-id="${id}">⏱ Edit</button>
         <button data-act="kpi" data-id="${id}">📊 Performance</button>
-        <button data-act="load" data-id="${id}"${st.apiConfigured ? "" : `class="primary"`}>Load into page</button>
+        <button data-act="load" data-id="${id}"${ready(c) ? "" : ` class="primary"`}>Load into page</button>
         <button data-act="export" data-id="${id}" ${c.lastResultsCount ? "" : "disabled"}>Export last run</button>
         <button data-act="delete" data-id="${id}" class="danger" ${c.running ? "disabled title=\"Stop or cancel the run first\"" : ""}>Delete</button>
       </div>
@@ -1743,6 +1922,7 @@ async function loadCampaignIntoPage(id) {
   const r = await api(`/api/campaigns/${id}/page`);
   if (!r.ok) return alert(r.error);
   const p = r.page;
+  setChannel(r.channel === "telegram" ? "telegram" : "whatsapp", true);
   const q = (v) => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v;
   $("csvText").value = [p.headers.map(q).join(","), ...p.rows.map(row => row.map(q).join(","))].join("\n");
   if (p.cc) $("cc").value = p.cc;
@@ -1810,7 +1990,7 @@ function showView(v) {
   try { localStorage.setItem("wa_view", v === "users" ? "send" : v); } catch {}
   if (v === "campaigns") pollServer();
   if (v === "users") loadUsers();
-  if (v === "setup") { renderSetupChecklist(); loadWaSettings(); loadWebhook(); }
+  if (v === "setup") { renderSetupChecklist(); loadWaSettings(); loadWebhook(); loadTelegram(); }
 }
 
 // ---------- Users (admins) ----------
@@ -1936,7 +2116,7 @@ drop.addEventListener("drop", async (e) => {
 // Phone preview: one contact at a time
 let previewIdx = 0;
 function previewText(c) {
-  if (mode === "api" && $("apiType").value === "template") {
+  if (useTemplate()) {
     const params = tplParams(c);
     return `Template “${$("tplName").value}”` + (params.length ? "\n" + params.map((p, i) => `{{${i + 1}}} = ${p}`).join("\n") : "");
   }
@@ -1947,7 +2127,7 @@ function renderPreview() {
   const c = contacts[previewIdx];
   const name = c ? (c.data.name || "Contact " + (previewIdx + 1)) : "Preview";
   $("pvName").textContent = name;
-  $("pvPhone").textContent = c ? `+${c.phone} · ${previewIdx + 1} of ${contacts.length}` : "Load contacts to see each message";
+  $("pvPhone").textContent = c ? `${who(c)} · ${previewIdx + 1} of ${contacts.length}` : "Load contacts to see each message";
   $("pvAvatar").textContent = c ? name.trim().charAt(0).toUpperCase() : "?";
   $("pvPrev").disabled = !c || previewIdx === 0;
   $("pvNext").disabled = !c || previewIdx >= contacts.length - 1;
@@ -1960,7 +2140,7 @@ function renderPreview() {
   // Once contacts are loaded, the drop zone shrinks to a "replace" strip
   $("dropZone").classList.toggle("compact", contacts.length > 0);
   $("dropTitle").textContent = contacts.length ? "Drop another CSV to replace" : "Drop your CSV file here";
-  $("dropSub").innerHTML = contacts.length ? "or click to choose a file" : "or click to choose a file · needs a <b>phone</b> column";
+  $("dropSub").innerHTML = contacts.length ? "or click to choose a file" : isTg() ? "or click to choose a file · needs a <b>phone</b> or <b>username</b> column" : "or click to choose a file · needs a <b>phone</b> column";
   $("num2").textContent = msgOk ? "✓" : "2"; $("num2").classList.toggle("done", Boolean(msgOk));
   const n = contacts.length, done = contacts.filter(x => x.status === "sent").length;
   $("sendSub").textContent = n ? `${done} of ${n} done` : "";
@@ -1970,7 +2150,10 @@ $("pvNext").onclick = () => { previewIdx = Math.min(contacts.length - 1, preview
 
 // Automatic mode needs the Cloud API: show a note and keep Start off until it's set up
 function updateModeUi() {
-  const noApi = !cfg.apiConfigured;
+  const noApi = isTg() ? !cfg.telegram?.connected : !cfg.apiConfigured;
+  $("apiSetupText").textContent = isTg()
+    ? "Automatic sending needs your Telegram account to be connected. Until then, use Manual."
+    : "Automatic sending needs the WhatsApp Cloud API to be set up. Until then, use Manual.";
   $("apiSetupNote").classList.toggle("hidden", !noApi);
   $("startBtn").disabled = noApi || running;
   const admin = cfg.user?.role === "admin";
@@ -1986,6 +2169,7 @@ function renderSetupChecklist() {
     { ok: !cfg.authMisconfigured, title: "Login password set", note: cfg.authRequired ? "APP_PASSWORD is set" : "Local mode: no login" },
     ...(cfg.platform === "vercel" ? [{ ok: Boolean(cfg.cronConfigured), title: "Cron secret set", note: cfg.cronConfigured ? "CRON_SECRET is set (scheduled campaigns)" : "Add CRON_SECRET in Vercel for scheduled campaigns" }] : []),
     { ok: Boolean(cfg.deliveryTracking), title: "Delivered & read tracking", note: cfg.deliveryTracking ? "Webhook verify token and App Secret set" : "Optional: see step 8 and the box below" },
+    { ok: Boolean(cfg.telegram?.connected), title: "Telegram account", note: cfg.telegram?.connected ? `Connected: ${cfg.telegram.name || ""}${cfg.telegram.username ? " (@" + cfg.telegram.username + ")" : ""}` : "Connect it in the Telegram box below (about 5 minutes)" },
     { ok: Boolean(cfg.apiConfigured), title: "WhatsApp Cloud API", note: cfg.apiConfigured ? `Token and Phone number ID set ${cfg.whatsappSource === "env" ? "in Vercel" : "in the app"} (ID …${String(cfg.phoneNumberId || "").replace("…", "")})` : "Enter the Phone number ID and access token below (steps 1–4)" },
   ];
   $("setupChecklist").innerHTML = items.map(i => `
@@ -1993,7 +2177,7 @@ function renderSetupChecklist() {
   $("checkConnBtn").disabled = !cfg.apiConfigured;
   $("testSendBtn").disabled = !cfg.apiConfigured;
   $("checkConnBtn").title = cfg.apiConfigured ? "" : "Add the WhatsApp settings first";
-  $("setupBadge").classList.toggle("hidden", Boolean(cfg.apiConfigured));
+  $("setupBadge").classList.toggle("hidden", Boolean(cfg.apiConfigured || cfg.telegram?.connected));
 }
 
 // Plain-language fixes for the most common Meta error codes
@@ -2338,7 +2522,7 @@ async function loadDnc() {
 function applyDnc() {
   let n = 0;
   for (const c of contacts) {
-    const on = dncNumbers.has(c.phone);
+    const on = dncKeysOf(c).some(k => dncNumbers.has(k));
     if (on) { n++; if (!c.dnc) { c.dnc = true; c.prevStatus = c.status; if (c.status !== "sent") c.status = "skipped"; c.note = "On the do-not-contact list"; } }
     else if (c.dnc) { c.dnc = false; c.status = c.prevStatus === "sent" ? "sent" : "pending"; c.note = ""; }
   }
@@ -2360,7 +2544,7 @@ function renderDncList() {
   $("dncTotal").textContent = `${dncEntries.length} number${dncEntries.length === 1 ? "" : "s"}`;
   $("dncBody").innerHTML = rows.slice(0, 500).map(e => `
     <tr>
-      <td>+${esc(e.phone)}</td>
+      <td>${esc(fmtKey(e.phone))}</td>
       <td>${esc(e.name || "")}${e.reason ? `<br><span class="hint" style="margin:0">${esc(e.reason)}</span>` : ""}</td>
       <td><span class="hint" style="margin:0">${new Date(e.addedAt).toLocaleDateString()}${e.addedBy ? ` by ${esc(e.addedBy)}` : ""}</span></td>
       <td>${admin ? `<button type="button" class="danger" data-dncdel="${esc(e.phone)}">Remove</button>` : ""}</td>
@@ -2395,7 +2579,7 @@ $("dncAddBtn").onclick = async () => {
 };
 $("dncBody").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-dncdel]"); if (!b) return;
-  if (!confirm(`Remove +${b.dataset.dncdel} from the do-not-contact list? They could be messaged again.`)) return;
+  if (!confirm(`Remove ${fmtKey(b.dataset.dncdel)} from the do-not-contact list? They could be messaged again.`)) return;
   const r = await api("/api/dnc/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: b.dataset.dncdel }) });
   if (!r.ok) return alert(r.error);
   setDnc(r.list);
@@ -2418,6 +2602,174 @@ function exportCsv() {
 }
 $("exportCsv").onclick = exportCsv; $("exportCsv2").onclick = exportCsv;
 
+// ---------- Channel: WhatsApp or Telegram ----------
+function updateBadge() {
+  const b = $("apiBadge");
+  const on = isTg() ? Boolean(cfg.telegram?.connected) : Boolean(cfg.apiConfigured);
+  b.textContent = on ? (isTg() ? "⚡ Telegram ready" : `⚡ Automatic ready (${cfg.phoneNumberId})`) : "✋ Manual mode";
+  b.title = on ? `${chName()} automatic sending is ready${isTg() && cfg.telegram?.username ? " (@" + cfg.telegram.username + ")" : ""}` : `${isTg() ? "Telegram account not connected" : "WhatsApp Cloud API not set up"}: automatic sending is off`;
+  b.classList.toggle("off", !on);
+}
+function applyChannelUi() {
+  [...$("channelSeg").children].forEach(btn => btn.classList.toggle("active", btn.dataset.ch === channel));
+  document.querySelectorAll(".tg-only").forEach(el => el.classList.toggle("hidden", !isTg()));
+  $("chNote").textContent = isTg() ? "From your own Telegram account, to people you already chat with." : "";
+  const tabs = $("modeTabs");
+  tabs.querySelector('[data-mode="manual"] span').textContent = isTg() ? "Opens each Telegram chat and copies the message; you paste and send." : "Opens each chat; you press Send. Free, no setup.";
+  tabs.querySelector('[data-mode="api"] span').textContent = isTg() ? "Sends by itself from your connected Telegram account." : "Sends by itself through the WhatsApp Cloud API.";
+  $("manualGuide").innerHTML = isTg()
+    ? "<li>Click <b>&nbsp;Open next chat</b> (the message is copied)</li><li>Press <b>&nbsp;Ctrl+V</b>, then <b>&nbsp;Enter</b> in Telegram</li><li>Come back here and repeat</li>"
+    : "<li>Click <b>&nbsp;Open next chat</b></li><li>Press <b>&nbsp;Send</b> in WhatsApp</li><li>Close that tab (Ctrl+W) and repeat</li>";
+  $("linkType").classList.toggle("hidden", isTg());
+  $("webHint").classList.toggle("hidden", isTg() || $("linkType").value !== "web");
+  $("pvBubble").closest(".phone").classList.toggle("tg", isTg());
+  applyMessageUi();
+  updateBadge();
+  updateModeUi();
+}
+function setChannel(ch, quiet) {
+  if (ch === channel) { applyChannelUi(); return; }
+  channel = ch;
+  try { localStorage.setItem("ng_channel", ch); } catch {}
+  applyChannelUi();
+  // re-read the contacts for this messenger (Telegram also accepts usernames)
+  if ($("csvText").value.trim() && !quiet) loadContacts(); else render();
+}
+$("channelSeg").addEventListener("click", (e) => { const ch = e.target.closest("[data-ch]")?.dataset.ch; if (ch) setChannel(ch); });
+
+// ---------- Telegram account (Setup) ----------
+let tgState = null;
+async function loadTelegram() {
+  const r = await api("/api/telegram");
+  if (!r.ok) { $("tgBox").classList.add("hidden"); return; }
+  renderTelegram(r.telegram);
+}
+function renderTelegram(t) {
+  tgState = t;
+  const step = t.connected ? 3 : t.pending ? 2 : 1;
+  $("tgStep1").classList.toggle("hidden", step !== 1);
+  $("tgStep2").classList.toggle("hidden", step !== 2);
+  $("tgStep3").classList.toggle("hidden", step !== 3);
+  const box = $("tgStatus");
+  if (t.connected) {
+    box.className = "conn ok";
+    box.innerHTML = `✅ Connected as <b>${esc(t.me?.name || "?")}</b>${t.me?.username ? ` (@${esc(t.me.username)})` : ""}${t.me?.phone ? ` · +${esc(t.me.phone)}` : ""}<br><span class="hint" style="margin:0">Connected ${t.savedAt ? ago(t.savedAt) : ""}${t.savedBy ? " by " + esc(t.savedBy) : ""}. Pick <b>Telegram</b> on the Send tab.</span>`;
+  } else if (t.broken) {
+    box.className = "conn bad"; box.textContent = "The saved Telegram login can't be read (APP_PASSWORD changed?). Disconnect and connect again.";
+    $("tgStep3").classList.remove("hidden");
+  } else if (t.pending) {
+    box.className = "conn info"; box.textContent = `Code sent to ${t.pending.phone}.`;
+    $("tgCodeNote").textContent = "Telegram sent a login code to the Telegram app on your phone (chat “Telegram”), or by SMS. Type it here. Don't share it with anyone else.";
+    $("tgPwWrap").classList.toggle("hidden", !t.pending.needPassword);
+    $("tgPwHint").textContent = t.pending.hint ? `(hint: ${t.pending.hint})` : "";
+  } else {
+    box.className = "conn info"; box.textContent = "Not connected. Follow 1–3 below.";
+  }
+}
+async function tgPost(path, body) {
+  $("tgErr").textContent = "";
+  return api("/api/telegram/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+}
+$("tgSendCode").onclick = async () => {
+  const apiId = $("tgApiId").value.trim(), apiHash = $("tgApiHash").value.trim(), phone = $("tgPhone").value.trim();
+  if (!apiId) return $("tgApiId").focus();
+  if (!apiHash) return $("tgApiHash").focus();
+  if (!phone) return $("tgPhone").focus();
+  $("tgSendCode").disabled = true; $("tgSendCode").textContent = "Sending…";
+  try {
+    const r = await tgPost("start", { apiId, apiHash, phone });
+    if (!r.ok) { $("tgErr").textContent = r.error; return; }
+    $("tgApiHash").value = "";
+    await loadTelegram();
+    setTimeout(() => $("tgCode").focus(), 50);
+  } finally { $("tgSendCode").disabled = false; $("tgSendCode").textContent = "Send code"; }
+};
+$("tgConnect").onclick = async () => {
+  const code = $("tgCode").value.trim(), password = $("tgPw").value;
+  if (!tgState?.pending?.needPassword && !code) return $("tgCode").focus();
+  if (tgState?.pending?.needPassword && !password) return $("tgPw").focus();
+  $("tgConnect").disabled = true; $("tgConnect").textContent = "Connecting…";
+  try {
+    const r = await tgPost("finish", { code, password });
+    if (!r.ok) { $("tgErr").textContent = r.error; if (r.needPassword) { $("tgPwWrap").classList.remove("hidden"); $("tgPw").focus(); } return; }
+    if (r.needPassword) {
+      await loadTelegram();
+      $("tgErr").textContent = "This account has 2-step verification: enter its password.";
+      setTimeout(() => $("tgPw").focus(), 50);
+      return;
+    }
+    $("tgCode").value = ""; $("tgPw").value = "";
+    await loadTelegram();
+    await loadConfig();
+    toast("Telegram connected");
+  } finally { $("tgConnect").disabled = false; $("tgConnect").textContent = "Connect"; }
+};
+$("tgRestart").onclick = async () => { await tgPost("cancel"); $("tgCode").value = ""; $("tgPw").value = ""; await loadTelegram(); };
+$("tgLogout").onclick = async () => {
+  if (!confirm("Disconnect the Telegram account? Telegram campaigns stop sending until it's connected again.")) return;
+  const r = await tgPost("logout");
+  if (!r.ok) return alert(r.error);
+  await loadTelegram(); await loadConfig();
+};
+[["tgApiId", "tgSendCode"], ["tgApiHash", "tgSendCode"], ["tgPhone", "tgSendCode"], ["tgCode", "tgConnect"], ["tgPw", "tgConnect"]].forEach(([i, b]) =>
+  $(i).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $(b).click(); } }));
+
+// ---------- Pick contacts from Telegram chats ----------
+let tgChats = [], tgPicked = new Set();
+async function openTgPicker() {
+  if (!cfg.telegram?.connected) {
+    return alert(cfg.user?.role === "admin" ? "Connect your Telegram account first: Setup → Telegram account." : "The Telegram account isn't connected yet. Ask your admin.");
+  }
+  $("tgModal").classList.remove("hidden");
+  $("tgFrom").textContent = `People ${cfg.telegram.name || "this account"} already chats with, newest first.`;
+  $("tgList").innerHTML = '<div class="hint" style="padding:12px">Loading your chats…</div>';
+  $("tgSearch").value = ""; tgPicked = new Set(); updateTgCount();
+  setTimeout(() => $("tgSearch").focus(), 50);
+  const r = await api("/api/telegram/chats");
+  if (!r.ok) { $("tgList").innerHTML = `<div class="st-failed" style="padding:12px">${esc(r.error)}</div>`; return; }
+  tgChats = r.chats;
+  renderTgList();
+}
+function tgShown() {
+  const q = $("tgSearch").value.trim().toLowerCase().replace(/^[@+]/, "");
+  return tgChats.filter(c => !q || c.name.toLowerCase().includes(q) || (c.username || "").toLowerCase().includes(q) || (c.phone || "").includes(q.replace(/\D/g, "") || "~"));
+}
+function renderTgList() {
+  const list = tgShown();
+  $("tgList").innerHTML = list.slice(0, 1000).map(c => `
+    <label><input type="checkbox" data-peer="${esc(c.peer)}" ${tgPicked.has(c.peer) ? "checked" : ""}>
+      <span class="avatar sm">${esc((c.name || "?").trim().charAt(0).toUpperCase())}</span>
+      <span class="who"><b>${esc(c.name)}</b><small>${[c.username ? "@" + c.username : "", c.phone ? "+" + c.phone : "", c.lastAt ? "last chat " + ago(c.lastAt) : ""].filter(Boolean).map(esc).join(" · ")}</small></span>
+    </label>`).join("") || `<div class="hint" style="padding:12px">${tgChats.length ? "No matches." : "No private chats found on this account."}</div>`;
+}
+function updateTgCount() {
+  $("tgCount").textContent = tgPicked.size ? `${tgPicked.size} selected` : "";
+  $("tgUse").disabled = !tgPicked.size;
+  $("tgUse").textContent = tgPicked.size ? `Use ${tgPicked.size} selected` : "Use selected";
+}
+$("tgList").addEventListener("change", (e) => { const p = e.target.dataset.peer; if (!p) return; e.target.checked ? tgPicked.add(p) : tgPicked.delete(p); updateTgCount(); });
+$("tgSearch").addEventListener("input", renderTgList);
+$("tgSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+$("tgAll").onclick = () => { tgShown().forEach(c => tgPicked.add(c.peer)); renderTgList(); updateTgCount(); };
+$("tgNone").onclick = () => { tgPicked.clear(); renderTgList(); updateTgCount(); };
+const closeTg = () => $("tgModal").classList.add("hidden");
+$("tgClose").onclick = closeTg;
+$("tgModal").addEventListener("click", (e) => { if (e.target.id === "tgModal") closeTg(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTg(); });
+$("tgForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const picked = tgChats.filter(c => tgPicked.has(c.peer));
+  if (!picked.length) return;
+  // Same path as a CSV: name, username, phone and the chat (so the campaign can find them again)
+  const q = (v) => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v;
+  $("csvText").value = ["name,username,phone,telegram", ...picked.map(c => [c.name, c.username, c.phone ? "+" + c.phone : "", c.peer].map(v => q(v || "")).join(","))].join("\n");
+  loadContacts();
+  closeTg();
+  toast(`${picked.length} Telegram contact${picked.length === 1 ? "" : "s"} loaded`);
+});
+$("tgPickBtn").onclick = openTgPicker;
+
+applyChannelUi();
 render();
 </script>
 </body>

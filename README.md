@@ -1,11 +1,12 @@
-# WhatsApp Bulk Sender
+# NexGrowth – WhatsApp & Telegram Bulk Sender
 
-A small web app for sending a personalised WhatsApp message to a list of contacts.
-It needs no npm packages, only Node.js 18 or newer. Run it on your own computer, or deploy it to Vercel.
+A small web app for sending a personalised WhatsApp or Telegram message to a list of contacts.
+It needs Node.js 18 or newer. Run it on your own computer, or deploy it to Vercel.
 
 ## Run it on your computer
 
 ```
+npm install
 npm start
 ```
 
@@ -108,6 +109,31 @@ While a run is stopped, the campaign's scheduled runs are skipped (and noted in 
 - A schedule saved with an earlier version of this app becomes a campaign called "Campaign 1".
 - `data/` holds your contacts, so it is in `.gitignore`.
 - Sending the same people the same message again and again quickly gets the number reported. Only message people who asked to hear from you.
+
+## Telegram campaigns
+Telegram messages go out from **your own Telegram account**, through Telegram's official API, to people you already chat with.
+A Telegram bot can't do this: a bot can only message people who pressed Start on it.
+
+**Connect the account once (admin, Setup tab → Telegram account):**
+1. Go to [my.telegram.org](https://my.telegram.org) and log in with the phone number of the account you send from.
+2. Open **API development tools**, create an app with any name, and copy **api_id** and **api_hash** into the Setup page.
+3. Enter the phone number and click **Send code**. Type the code Telegram sends you, plus your 2-step verification password if you use one.
+
+The login is stored encrypted in the database, like the WhatsApp token. **Disconnect** logs this app out of Telegram.
+
+**Sending:**
+- On the Send tab, choose **Send with → Telegram**.
+- Click **Pick from my Telegram chats** and tick people, or use a CSV with a `username` column and/or a `phone` column.
+  A number only works if that person is in your contacts, or their privacy settings allow it.
+- **Manual** opens each chat and copies the message, so you press Ctrl+V and Enter.
+  **Automatic** sends by itself with the same speed settings.
+- Save as a campaign to schedule it, like a WhatsApp campaign. Campaigns of both messengers run side by side.
+  Telegram keeps its own minimum gap between messages: `TELEGRAM_MIN_GAP_SECONDS`, default 3.
+- If Telegram says "slow down" (a flood wait), the campaign waits the time Telegram asks and then retries the same person.
+- The do-not-contact list covers Telegram contacts too, by number, Telegram ID or username.
+- Delivered and read counts are WhatsApp-only. For Telegram, Performance shows sent and failed.
+
+Send only to people who know you. Bulk messages to strangers get Telegram accounts limited ("PEER_FLOOD") or banned.
 
 ## Delivered & read tracking
 
