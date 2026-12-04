@@ -1049,7 +1049,7 @@ This is a quick update from our team. Reply STOP if you don't want these message
     <label for="listName">List name</label>
     <input id="listName" maxlength="60" list="listNames" placeholder="e.g. Chennai customers" autocomplete="off" />
     <datalist id="listNames"></datalist>
-    <p class="hint" style="margin:6px 0 0">Everyone on your team can pick it from <b>📂 Saved lists</b>. Saving with the same name replaces that list.</p>
+    <p class="hint" style="margin:6px 0 0" id="listSaveHint"></p>
     <p class="st-failed hidden" id="listSaveErr" style="margin:8px 0 0"></p>
     <div class="row" style="margin-top:12px;justify-content:flex-end">
       <button type="button" id="listSaveCancel">Cancel</button>
@@ -1063,8 +1063,8 @@ This is a quick update from our team. Reply STOP if you don't want these message
   <div class="card">
     <div class="row" style="align-items:flex-start">
       <div class="grow">
-        <h2 style="margin:0">📂 Saved lists</h2>
-        <p class="hint" style="margin-top:4px">Pick a list to load its contacts. Newest first.</p>
+        <h2 style="margin:0" id="listsTitle">📂 Saved lists</h2>
+        <p class="hint" style="margin-top:4px">Pick a list to load its contacts. Newest first. WhatsApp and Telegram keep separate lists.</p>
       </div>
       <button type="button" id="listsClose" aria-label="Close">✕</button>
     </div>
@@ -1430,10 +1430,13 @@ $("parseBtn").onclick = loadContacts;
 // ---------- Saved contact lists ----------
 let savedLists = [], loadedListName = "";
 const chTag = (ch) => ch === "telegram" ? '<span class="ch-tag tg">✈️ Telegram</span>' : '<span class="ch-tag">🟢 WhatsApp</span>';
+// WhatsApp and Telegram lists are kept apart: each messenger only sees its own
+const chLists = () => savedLists.filter(l => l.channel === channel);
 function setLists(lists) {
-  savedLists = lists || [];
-  $("listsCount").textContent = savedLists.length ? `(${savedLists.length})` : "";
-  $("listNames").innerHTML = savedLists.map(l => `<option value="${esc(l.name)}">`).join("");
+  if (lists) savedLists = lists;
+  const mine = chLists();
+  $("listsCount").textContent = mine.length ? `(${mine.length})` : "";
+  $("listNames").innerHTML = mine.map(l => `<option value="${esc(l.name)}">`).join("");
 }
 async function refreshLists() {
   try { const r = await api("/api/lists"); if (r.ok) setLists(r.lists); return r; } catch { return { ok: false, error: "Couldn't reach the server. Check your connection and try again." }; }
@@ -1442,6 +1445,7 @@ function openListSave() {
   if ($("csvText").value.trim()) loadContacts();
   if (!contacts.length) return alert("Load some contacts first: drop a CSV, paste them, or pick from your chats.");
   $("listSaveInfo").innerHTML = `${contacts.length} contact${contacts.length === 1 ? "" : "s"} · ${chTag(channel)}`;
+  $("listSaveHint").innerHTML = `Saved as a <b>${chName()}</b> list: it shows only under ${chName()} → <b>📂 Saved lists</b>, for everyone on your team. Saving with the same name replaces that list.`;
   $("listName").value = loadedListName;
   $("listSaveErr").classList.add("hidden");
   $("listSaveModal").classList.remove("hidden");
@@ -1458,9 +1462,9 @@ $("listSaveForm").addEventListener("submit", async (e) => {
   const name = $("listName").value.trim();
   const err = (t) => { $("listSaveErr").textContent = t; $("listSaveErr").classList.remove("hidden"); };
   if (!name) { $("listName").focus(); return err("Give the list a name."); }
-  const same = savedLists.find(l => l.name.toLowerCase() === name.toLowerCase());
+  const same = chLists().find(l => l.name.toLowerCase() === name.toLowerCase());
   if (new Blob([$("csvText").value]).size > 3e6) return err("This list is too big to save (limit about 3 MB). Split it into smaller lists.");
-  if (same && !confirm(`Replace the saved list "${same.name}" (${same.count} contacts) with these ${contacts.length}?`)) return;
+  if (same && !confirm(`Replace the saved ${chName()} list "${same.name}" (${same.count} contacts) with these ${contacts.length}?`)) return;
   $("listSaveGo").disabled = true;
   let r;
   try { r = await api("/api/lists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, csv: $("csvText").value, channel, count: contacts.length }) }); }
@@ -1470,21 +1474,23 @@ $("listSaveForm").addEventListener("submit", async (e) => {
   setLists(r.lists);
   loadedListName = r.list.name;
   closeListSave();
-  toast(`${r.replaced ? "Updated" : "Saved"} list "${r.list.name}" (${r.list.count} contacts)`);
+  toast(`${r.replaced ? "Updated" : "Saved"} ${chName()} list "${r.list.name}" (${r.list.count} contacts)`);
 });
 
 function renderLists() {
   const q = $("listsSearch").value.trim().toLowerCase();
   const me = cfg.user?.username, admin = cfg.user?.role === "admin";
-  const shown = savedLists.filter(l => !q || l.name.toLowerCase().includes(q));
+  const mine = chLists();
+  const shown = mine.filter(l => !q || l.name.toLowerCase().includes(q));
   $("listsList").innerHTML = shown.map(l => `
     <div class="item">
-      <span class="who grow"><b>${esc(l.name)}</b> ${chTag(l.channel)}<small>${l.count} contact${l.count === 1 ? "" : "s"} · saved by ${esc(l.updatedBy || l.createdBy)} ${ago(l.updatedAt)}</small></span>
+      <span class="who grow"><b>${esc(l.name)}</b><small>${l.count} contact${l.count === 1 ? "" : "s"} · saved by ${esc(l.updatedBy || l.createdBy)} ${ago(l.updatedAt)}</small></span>
       ${admin || l.createdBy === me ? `<button type="button" class="small" data-del="${l.id}" title="Delete this list" aria-label="Delete ${esc(l.name)}">🗑</button>` : ""}
       <button type="button" class="primary small" data-use="${l.id}">Use</button>
-    </div>`).join("") || `<div class="hint" style="padding:12px">${savedLists.length ? "No list with that name." : "No saved lists yet. Load contacts, then press 💾 Save list."}</div>`;
+    </div>`).join("") || `<div class="hint" style="padding:12px">${mine.length ? "No list with that name." : `No saved ${chName()} lists yet. Load contacts, then press 💾 Save list.`}</div>`;
 }
 async function openLists() {
+  $("listsTitle").innerHTML = `📂 Saved ${chName()} lists ${chTag(channel)}`;
   $("listsModal").classList.remove("hidden");
   $("listsSearch").value = "";
   $("listsList").innerHTML = '<div class="hint" style="padding:12px">Loading…</div>';
@@ -1508,7 +1514,7 @@ $("listsList").addEventListener("click", async (e) => {
     const r = await api("/api/lists/" + use).catch(() => ({ ok: false, error: "Couldn't reach the server." }));
     e.target.disabled = false;
     if (!r.ok) return alert(r.error);
-    if (r.list.channel !== channel) setChannel(r.list.channel, true);
+    if (r.list.channel !== channel) return alert(`"${r.list.name}" is a ${r.list.channel === "telegram" ? "Telegram" : "WhatsApp"} list.`);
     $("csvText").value = r.list.csv;
     loadedListName = r.list.name;
     loadContacts();
@@ -2781,6 +2787,8 @@ function setChannel(ch, quiet) {
   channel = ch;
   try { localStorage.setItem("ng_channel", ch); } catch {}
   applyChannelUi();
+  setLists(); // the saved-lists count is per messenger
+  loadedListName = "";
   // re-read the contacts for this messenger (Telegram also accepts usernames)
   if ($("csvText").value.trim() && !quiet) loadContacts(); else render();
 }
