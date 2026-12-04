@@ -150,6 +150,11 @@
   .tg-list .who { flex: 1; min-width: 0; }
   .tg-list .who small { display: block; color: var(--muted); font-size: 12px; }
   .tg-list label.tg-self { background: var(--card-2); }
+  .saved-lists .item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .saved-lists .item:last-child { border-bottom: 0; }
+  .saved-lists .item:hover { background: var(--card-2); }
+  .saved-lists .item b { overflow-wrap: anywhere; }
+  .saved-lists .item button { flex: none; }
   .tg-list label.tg-self .avatar { background: transparent; font-size: 15px; }
   .tg-steps { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
   .tg-steps li { margin: 3px 0; }
@@ -197,6 +202,7 @@
   .summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--card-2); font-size: 13px; }
   .summary .cc { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); }
   .summary .cc input { width: 64px; padding: 5px 8px; }
+  button.small { padding: 4px 10px; font-size: 12px; }
   details.fold { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
   details.fold > summary { cursor: pointer; padding: 10px 12px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
   details.fold > summary::-webkit-details-marker { display: none; }
@@ -250,6 +256,8 @@
   .dnc-list table td { white-space: normal; }
   #dncModal form { max-width: 560px; }
   #tgModal form { max-width: 560px; }
+  #listSaveModal form { max-width: 440px; }
+  #listsModal > .card { width: 100%; max-width: 560px; margin: auto; flex: none; }
   #campEditModal form { max-width: 560px; }
   #kpiModal form { max-width: 720px; }
   .kpi-sec { margin-top: 16px; }
@@ -472,6 +480,8 @@
         <a id="downloadSample" href="/contacts.sample.csv" download="contacts-sample.csv">⬇ Download sample CSV</a>
         <span class="sep">|</span>
         <button id="loadSample">Try with sample contacts</button>
+        <span class="sep">|</span>
+        <button id="listsOpen"><b>📂 Saved lists</b> <span id="listsCount"></span></button>
         <span class="sep tg-only hidden">|</span>
         <button id="tgPickBtn" class="tg-only hidden"><b>📇 Pick from my Telegram chats</b></button>
         <span class="sep dnc-only hidden">|</span>
@@ -479,6 +489,7 @@
       </div>
       <div class="summary">
         <span id="contactInfo">No contacts loaded.</span>
+        <button id="listSaveBtn" class="small hidden" title="Save these contacts to pick again later">💾 Save list</button>
         <span class="cc"><label for="cc" style="margin:0;font-weight:500">Country code +</label><input id="cc" value="91" inputmode="numeric" /></span>
       </div>
       <details class="fold" id="pasteFold">
@@ -487,6 +498,7 @@
           <textarea id="csvText" rows="6" placeholder="phone,name,city&#10;+91 98765 43210,Ravi,Chennai&#10;+91 98123 45678,Priya,Madurai"></textarea>
           <div class="row" style="margin-top:8px">
             <span class="hint grow" style="margin:0">First row is the column names. Any extra column, like <b>services</b>, can be used in the message.</span>
+            <button id="listSaveBtn2">💾 Save list</button>
             <button class="primary" id="parseBtn">Use these contacts</button>
           </div>
         </div>
@@ -1024,6 +1036,43 @@ This is a quick update from our team. Reply STOP if you don't want these message
   </form>
 </div>
 
+<!-- Save the contacts as a list -->
+<div id="listSaveModal" class="login hidden">
+  <form id="listSaveForm" class="card" novalidate>
+    <div class="row" style="align-items:flex-start">
+      <div class="grow">
+        <h2 style="margin:0">💾 Save contact list</h2>
+        <p class="hint" style="margin-top:4px" id="listSaveInfo"></p>
+      </div>
+      <button type="button" id="listSaveClose" aria-label="Close">✕</button>
+    </div>
+    <label for="listName">List name</label>
+    <input id="listName" maxlength="60" list="listNames" placeholder="e.g. Chennai customers" autocomplete="off" />
+    <datalist id="listNames"></datalist>
+    <p class="hint" style="margin:6px 0 0">Everyone on your team can pick it from <b>📂 Saved lists</b>. Saving with the same name replaces that list.</p>
+    <p class="st-failed hidden" id="listSaveErr" style="margin:8px 0 0"></p>
+    <div class="row" style="margin-top:12px;justify-content:flex-end">
+      <button type="button" id="listSaveCancel">Cancel</button>
+      <button type="submit" class="primary" id="listSaveGo">Save list</button>
+    </div>
+  </form>
+</div>
+
+<!-- Pick a saved list -->
+<div id="listsModal" class="login hidden">
+  <div class="card">
+    <div class="row" style="align-items:flex-start">
+      <div class="grow">
+        <h2 style="margin:0">📂 Saved lists</h2>
+        <p class="hint" style="margin-top:4px">Pick a list to load its contacts. Newest first.</p>
+      </div>
+      <button type="button" id="listsClose" aria-label="Close">✕</button>
+    </div>
+    <input id="listsSearch" placeholder="Search list name" autocomplete="off" />
+    <div class="tg-list saved-lists" id="listsList"><div class="hint" style="padding:12px">Loading…</div></div>
+  </div>
+</div>
+
 <!-- Do-not-contact list -->
 <div id="dncModal" class="login hidden">
   <form id="dncForm" class="card" novalidate>
@@ -1287,7 +1336,7 @@ async function loadConfig() {
   renderSetupChecklist();
   if (!isAdmin && !$("viewUsers").classList.contains("hidden")) showView("send");
   if (isAdmin) loadRequests(); else $("reqBadge").classList.add("hidden");
-  if (cfg.loggedIn) loadDnc();
+  if (cfg.loggedIn) { loadDnc(); refreshLists(); }
   if (me && me.mustChange) showPasswordForm(true);
   if (cfg.authMisconfigured) showLogin("This deployment has no APP_PASSWORD yet. Set it in Vercel → Settings → Environment Variables, then redeploy.");
   else if (cfg.authRequired && !cfg.loggedIn) showLogin();
@@ -1366,6 +1415,7 @@ function loadContacts() {
   $("contactInfo").textContent = `${contacts.length} contacts loaded` + (dup ? `, ${dup} duplicates removed` : "") + (bad ? `, ${bad} without a valid ${isTg() ? "number or username" : "number"} skipped` : "") + ".";
   applyDnc();
   renderChips(); render();
+  $("listSaveBtn").classList.toggle("hidden", !contacts.length);
 }
 
 $("csvFile").addEventListener("change", async (e) => {
@@ -1376,6 +1426,103 @@ $("loadSample").onclick = async () => {
   $("csvText").value = await (await fetch("/contacts.sample.csv")).text(); loadContacts();
 };
 $("parseBtn").onclick = loadContacts;
+
+// ---------- Saved contact lists ----------
+let savedLists = [], loadedListName = "";
+const chTag = (ch) => ch === "telegram" ? '<span class="ch-tag tg">✈️ Telegram</span>' : '<span class="ch-tag">🟢 WhatsApp</span>';
+function setLists(lists) {
+  savedLists = lists || [];
+  $("listsCount").textContent = savedLists.length ? `(${savedLists.length})` : "";
+  $("listNames").innerHTML = savedLists.map(l => `<option value="${esc(l.name)}">`).join("");
+}
+async function refreshLists() {
+  try { const r = await api("/api/lists"); if (r.ok) setLists(r.lists); return r; } catch { return { ok: false, error: "Couldn't reach the server. Check your connection and try again." }; }
+}
+function openListSave() {
+  if ($("csvText").value.trim()) loadContacts();
+  if (!contacts.length) return alert("Load some contacts first: drop a CSV, paste them, or pick from your chats.");
+  $("listSaveInfo").innerHTML = `${contacts.length} contact${contacts.length === 1 ? "" : "s"} · ${chTag(channel)}`;
+  $("listName").value = loadedListName;
+  $("listSaveErr").classList.add("hidden");
+  $("listSaveModal").classList.remove("hidden");
+  refreshLists();
+  setTimeout(() => { $("listName").focus(); $("listName").select(); }, 50);
+}
+const closeListSave = () => $("listSaveModal").classList.add("hidden");
+$("listSaveBtn").onclick = openListSave;
+$("listSaveBtn2").onclick = openListSave;
+$("listSaveClose").onclick = closeListSave;
+$("listSaveCancel").onclick = closeListSave;
+$("listSaveForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("listName").value.trim();
+  const err = (t) => { $("listSaveErr").textContent = t; $("listSaveErr").classList.remove("hidden"); };
+  if (!name) { $("listName").focus(); return err("Give the list a name."); }
+  const same = savedLists.find(l => l.name.toLowerCase() === name.toLowerCase());
+  if (new Blob([$("csvText").value]).size > 3e6) return err("This list is too big to save (limit about 3 MB). Split it into smaller lists.");
+  if (same && !confirm(`Replace the saved list "${same.name}" (${same.count} contacts) with these ${contacts.length}?`)) return;
+  $("listSaveGo").disabled = true;
+  let r;
+  try { r = await api("/api/lists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, csv: $("csvText").value, channel, count: contacts.length }) }); }
+  catch { r = { ok: false, error: "Couldn't reach the server. Check your connection and try again." }; }
+  $("listSaveGo").disabled = false;
+  if (!r.ok) return err(r.error || "Couldn't save the list.");
+  setLists(r.lists);
+  loadedListName = r.list.name;
+  closeListSave();
+  toast(`${r.replaced ? "Updated" : "Saved"} list "${r.list.name}" (${r.list.count} contacts)`);
+});
+
+function renderLists() {
+  const q = $("listsSearch").value.trim().toLowerCase();
+  const me = cfg.user?.username, admin = cfg.user?.role === "admin";
+  const shown = savedLists.filter(l => !q || l.name.toLowerCase().includes(q));
+  $("listsList").innerHTML = shown.map(l => `
+    <div class="item">
+      <span class="who grow"><b>${esc(l.name)}</b> ${chTag(l.channel)}<small>${l.count} contact${l.count === 1 ? "" : "s"} · saved by ${esc(l.updatedBy || l.createdBy)} ${ago(l.updatedAt)}</small></span>
+      ${admin || l.createdBy === me ? `<button type="button" class="small" data-del="${l.id}" title="Delete this list" aria-label="Delete ${esc(l.name)}">🗑</button>` : ""}
+      <button type="button" class="primary small" data-use="${l.id}">Use</button>
+    </div>`).join("") || `<div class="hint" style="padding:12px">${savedLists.length ? "No list with that name." : "No saved lists yet. Load contacts, then press 💾 Save list."}</div>`;
+}
+async function openLists() {
+  $("listsModal").classList.remove("hidden");
+  $("listsSearch").value = "";
+  $("listsList").innerHTML = '<div class="hint" style="padding:12px">Loading…</div>';
+  setTimeout(() => $("listsSearch").focus(), 50);
+  const r = await refreshLists();
+  if (!r.ok) { $("listsList").innerHTML = `<div class="st-failed" style="padding:12px">${esc(r.error)}</div>`; return; }
+  renderLists();
+}
+const closeLists = () => $("listsModal").classList.add("hidden");
+$("listsOpen").onclick = openLists;
+$("listsClose").onclick = closeLists;
+$("listsSearch").addEventListener("input", renderLists);
+$("listsSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("listsList").querySelector("[data-use]")?.click(); } });
+$("listsModal").addEventListener("click", (e) => { if (e.target.id === "listsModal") closeLists(); });
+$("listSaveModal").addEventListener("click", (e) => { if (e.target.id === "listSaveModal") closeListSave(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeLists(); closeListSave(); } });
+$("listsList").addEventListener("click", async (e) => {
+  const use = e.target.closest("[data-use]")?.dataset.use, del = e.target.closest("[data-del]")?.dataset.del;
+  if (use) {
+    e.target.disabled = true;
+    const r = await api("/api/lists/" + use).catch(() => ({ ok: false, error: "Couldn't reach the server." }));
+    e.target.disabled = false;
+    if (!r.ok) return alert(r.error);
+    if (r.list.channel !== channel) setChannel(r.list.channel, true);
+    $("csvText").value = r.list.csv;
+    loadedListName = r.list.name;
+    loadContacts();
+    closeLists();
+    toast(`Loaded list "${r.list.name}"`);
+  } else if (del) {
+    const l = savedLists.find(x => x.id === del);
+    if (!l || !confirm(`Delete the saved list "${l.name}" (${l.count} contacts)? Campaigns already made from it keep their contacts.`)) return;
+    const r = await api(`/api/lists/${del}/delete`, { method: "POST" }).catch(() => ({ ok: false, error: "Couldn't reach the server." }));
+    if (!r.ok) return alert(r.error);
+    setLists(r.lists); renderLists();
+    toast(`Deleted list "${l.name}"`);
+  }
+});
 
 // ---------- Message rendering ----------
 function fill(tpl, c) {
