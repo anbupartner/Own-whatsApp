@@ -295,6 +295,12 @@
   .chat-head button { padding: 4px 9px; border-radius: 8px; background: transparent; }
   .chat-body { min-height: 280px; padding: 16px 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
     background-image: radial-gradient(rgba(0,0,0,.04) 1px, transparent 1px); background-size: 14px 14px; }
+  /* Telegram look for the preview (WhatsApp is the default above) */
+  .phone.tg { --chat-bg: #cfe0ee; --bubble: #effdde; --bubble-text: #000; --chat-head: #fff; }
+  .phone.tg .chat-head b { color: #2481cc; }
+  .phone.tg .bubble { border-radius: 14px 14px 4px 14px; }
+  .phone.tg .bubble .time { color: #4fae4e; }
+  @media (prefers-color-scheme: dark) { .phone.tg { --chat-bg: #0e1621; --bubble: #2b5278; --bubble-text: #f5f5f5; --chat-head: #17212b; } .phone.tg .chat-head b { color: #6ab3f3; } .phone.tg .bubble .time { color: #7db5e6; } }
   .bubble { max-width: 92%; background: var(--bubble); color: var(--bubble-text); border-radius: 10px 0 10px 10px; padding: 6px 8px 4px; box-shadow: 0 1px 1px rgba(0,0,0,.12); }
   .bubble .att { margin: 2px 0 6px; padding: 6px; border-radius: 8px; background: rgba(0,0,0,.06); }
   #preview { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.4; }
@@ -1449,7 +1455,7 @@ $("csvFile").addEventListener("change", async (e) => {
   $("csvText").value = await f.text(); loadContacts();
 });
 $("loadSample").onclick = async () => {
-  $("csvText").value = await (await fetch("/contacts.sample.csv")).text(); loadContacts();
+  $("csvText").value = await (await fetch(isTg() ? "/contacts.telegram.sample.csv" : "/contacts.sample.csv")).text(); loadContacts();
 };
 $("parseBtn").onclick = loadContacts;
 
@@ -2313,7 +2319,7 @@ function renderPreview() {
   $("pvAvatar").textContent = c ? name.trim().charAt(0).toUpperCase() : "?";
   $("pvPrev").disabled = !c || previewIdx === 0;
   $("pvNext").disabled = !c || previewIdx >= contacts.length - 1;
-  const sample = { phone: "919876543210", data: { name: "Ravi" } };
+  const sample = isTg() ? { phone: "", tg: "@ravi_k", data: { name: "Ravi", username: "ravi_k" } } : { phone: "919876543210", data: { name: "Ravi" } };
   $("preview").textContent = previewText(c || sample) || "—";
   $("pvNote").textContent = c ? "This is how the message will look for this contact." : "Example with a sample contact. Load your contacts to see theirs.";
   // step markers: ✓ when a step is done
@@ -2322,7 +2328,7 @@ function renderPreview() {
   // Once contacts are loaded, the drop zone shrinks to a "replace" strip
   $("dropZone").classList.toggle("compact", contacts.length > 0);
   $("dropTitle").textContent = contacts.length ? "Drop another CSV to replace" : "Drop your CSV file here";
-  $("dropSub").innerHTML = contacts.length ? "or click to choose a file" : isTg() ? "or click to choose a file · needs a <b>phone</b> or <b>username</b> column" : "or click to choose a file · needs a <b>phone</b> column";
+  $("dropSub").innerHTML = contacts.length ? "or click to choose a file" : isTg() ? "or click to choose a file · needs a <b>username</b> or <b>phone</b> column" : "or click to choose a file · needs a <b>phone</b> column";
   $("num2").textContent = msgOk ? "✓" : "2"; $("num2").classList.toggle("done", Boolean(msgOk));
   const n = contacts.length, done = contacts.filter(x => x.status === "sent").length;
   $("sendSub").textContent = n ? `${done} of ${n} done` : "";
@@ -2805,6 +2811,13 @@ function applyChannelUi() {
   $("linkType").classList.toggle("hidden", isTg());
   $("webHint").classList.toggle("hidden", isTg() || $("linkType").value !== "web");
   $("pvBubble").closest(".phone").classList.toggle("tg", isTg());
+  // Each messenger has its own contact format: WhatsApp needs numbers, Telegram uses usernames
+  $("csvText").placeholder = isTg()
+    ? "username,name,city\nravi_k,Ravi,Chennai\npriya_s,Priya,Madurai\n\nor just usernames: ravi_k, priya_s"
+    : "phone,name,city\n+91 98765 43210,Ravi,Chennai\n+91 98123 45678,Priya,Madurai\n\nor just numbers: 9876543210, 9812345678";
+  $("downloadSample").href = isTg() ? "/contacts.telegram.sample.csv" : "/contacts.sample.csv";
+  $("downloadSample").download = isTg() ? "telegram-contacts-sample.csv" : "whatsapp-contacts-sample.csv";
+  $("downloadSample").textContent = isTg() ? "⬇ Download Telegram sample CSV" : "⬇ Download WhatsApp sample CSV";
   applyMessageUi();
   updateBadge();
   updateModeUi();
