@@ -2639,8 +2639,18 @@ $("channelSeg").addEventListener("click", (e) => { const ch = e.target.closest("
 
 // ---------- Telegram account (Setup) ----------
 let tgState = null;
-async function loadTelegram() {
-  const r = await api("/api/telegram");
+async function loadTelegram(retry = 1) {
+  let r;
+  try { r = await api("/api/telegram"); }
+  catch {
+    // e.g. the server was just starting: try once more, then offer a button
+    if (retry) { setTimeout(() => loadTelegram(0), 1500); return; }
+    const box = $("tgStatus");
+    box.className = "conn bad";
+    box.innerHTML = 'Could not load the Telegram status. <button type="button" class="link" id="tgRetry">Try again</button>';
+    $("tgRetry").onclick = () => { box.className = "conn info"; box.textContent = "Loading…"; loadTelegram(1); };
+    return;
+  }
   if (!r.ok) { $("tgBox").classList.add("hidden"); return; }
   renderTelegram(r.telegram);
 }
