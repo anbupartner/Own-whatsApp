@@ -497,7 +497,7 @@
         <div class="fold-body">
           <textarea id="csvText" rows="6" placeholder="phone,name,city&#10;+91 98765 43210,Ravi,Chennai&#10;+91 98123 45678,Priya,Madurai"></textarea>
           <div class="row" style="margin-top:8px">
-            <span class="hint grow" style="margin:0">First row is the column names. Any extra column, like <b>services</b>, can be used in the message.</span>
+            <span class="hint grow" style="margin:0">First row is the column names. Any extra column, like <b>services</b>, can be used in the message. Or just paste <span class="tg-only hidden">usernames or </span>numbers separated by commas.</span>
             <button id="listSaveBtn2">💾 Save list</button>
             <button class="primary" id="parseBtn">Use these contacts</button>
           </div>
@@ -1384,15 +1384,40 @@ function normalizePhone(raw) {
   return d;
 }
 
+// A plain list with no header row, like "test1, test2" or one number per line:
+// turn it into name,username,phone columns. Returns null when the text already has a header row.
+const KNOWN_COLS = ["phone", "mobile", "number", "whatsapp", "username", "telegram_username", "tg_username", "telegram", "name"];
+function plainListToCsv(text) {
+  const first = parseCSV(text)[0] || [];
+  if (first.some(h => KNOWN_COLS.includes(String(h).trim().toLowerCase()))) return null;
+  const items = text.split(/[\n,;\t]+/).map(s => s.trim()).filter(Boolean);
+  if (!items.length) return null;
+  const isPhone = (t) => /^\+?[\d\s\-().]{8,}$/.test(t);
+  const userOf = (t) => (/^(?:https?:\/\/)?t\.me\/([A-Za-z]\w{3,31})\/?$/i.exec(t) || /^@?([A-Za-z]\w{3,31})$/.exec(t) || [])[1];
+  // Only when every item is one kind: all numbers, or (Telegram) all usernames.
+  // A row like "+91 98765 43210,Ravi,Chennai" is a CSV without a header, not a list.
+  let rows;
+  if (items.every(isPhone)) rows = items.map(t => ["", "", t]);
+  else if (isTg() && items.every(userOf)) rows = items.map(t => { const u = userOf(t); return [u, u, ""]; });
+  else return null;
+  const q = (v) => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  return ["name,username,phone", ...rows.map(r => r.map(q).join(","))].join("\n");
+}
+
 function loadContacts() {
+  const plain = plainListToCsv($("csvText").value.trim());
+  if (plain) { $("csvText").value = plain; toast("Your list was put into columns: name, username, phone"); }
   const rows = parseCSV($("csvText").value.trim());
-  if (rows.length < 2) { $("contactInfo").textContent = "Need a header row and at least one contact."; return; }
+  // On failure the reason goes in the summary line and false is returned (Save list shows it too)
+  const fail = (t) => { $("contactInfo").textContent = t; return false; };
+  const how = isTg() ? "Telegram usernames or numbers separated by commas (e.g. ravi_k, priya_s)" : "phone numbers separated by commas or one per line";
+  if (rows.length < 2) return fail(`Couldn't read any contacts. Paste ${how}, or a table whose first row is the column names (e.g. ${isTg() ? "username,name" : "phone,name"}).`);
   headers = rows[0].map(h => h.trim().toLowerCase());
   const pi = headers.findIndex(h => ["phone", "mobile", "number", "whatsapp"].includes(h));
   const ui = headers.findIndex(h => ["username", "telegram_username", "tg_username"].includes(h));
   const ti = headers.indexOf("telegram"); // picked chats: u:<id>:<hash>
-  if (!isTg() && pi < 0) { $("contactInfo").textContent = "No 'phone' column found in headers."; return; }
-  if (isTg() && pi < 0 && ui < 0 && ti < 0) { $("contactInfo").textContent = "Need a 'phone' or 'username' column (or pick from your Telegram chats)."; return; }
+  if (!isTg() && pi < 0) return fail(`No 'phone' column in the first row. Paste ${how}, or add a first row like phone,name.`);
+  if (isTg() && pi < 0 && ui < 0 && ti < 0) return fail(`No 'username' or 'phone' column in the first row. Paste ${how}, or pick from your Telegram chats.`);
   const seen = new Set(); let dup = 0, bad = 0;
   contacts = [];
   for (const r of rows.slice(1)) {
@@ -1416,6 +1441,7 @@ function loadContacts() {
   applyDnc();
   renderChips(); render();
   $("listSaveBtn").classList.toggle("hidden", !contacts.length);
+  return contacts.length > 0;
 }
 
 $("csvFile").addEventListener("change", async (e) => {
@@ -1442,8 +1468,9 @@ async function refreshLists() {
   try { const r = await api("/api/lists"); if (r.ok) setLists(r.lists); return r; } catch { return { ok: false, error: "Couldn't reach the server. Check your connection and try again." }; }
 }
 function openListSave() {
-  if ($("csvText").value.trim()) loadContacts();
-  if (!contacts.length) return alert("Load some contacts first: drop a CSV, paste them, or pick from your chats.");
+  // Save exactly what's in the box: if it doesn't read as contacts, say why instead of saving old ones
+  const loaded = $("csvText").value.trim() ? loadContacts() : false;
+  if (!loaded) return alert($("csvText").value.trim() ? $("contactInfo").textContent : "Load some contacts first: paste them in the box, drop a CSV, or pick from your chats.");
   $("listSaveInfo").innerHTML = `${contacts.length} contact${contacts.length === 1 ? "" : "s"} · ${chTag(channel)}`;
   $("listSaveHint").innerHTML = `Saved as a <b>${chName()}</b> list: it shows only under ${chName()} → <b>📂 Saved lists</b>, for everyone on your team. Saving with the same name replaces that list.`;
   $("listName").value = loadedListName;
