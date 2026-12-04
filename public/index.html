@@ -149,6 +149,8 @@
   .tg-list input { width: auto; flex: none; }
   .tg-list .who { flex: 1; min-width: 0; }
   .tg-list .who small { display: block; color: var(--muted); font-size: 12px; }
+  .tg-list label.tg-self { background: var(--card-2); }
+  .tg-list label.tg-self .avatar { background: transparent; font-size: 15px; }
   .tg-steps { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
   .tg-steps li { margin: 3px 0; }
   #step1 { grid-area: s1; } #step2 { grid-area: s2; } #step3 { grid-area: s3; }
@@ -2742,11 +2744,15 @@ async function openTgPicker() {
 }
 function tgShown() {
   const q = $("tgSearch").value.trim().toLowerCase().replace(/^[@+]/, "");
-  return tgChats.filter(c => !q || c.name.toLowerCase().includes(q) || (c.username || "").toLowerCase().includes(q) || (c.phone || "").includes(q.replace(/\D/g, "") || "~"));
+  return tgChats.filter(c => !q || (c.self && /^(saved|me$|you|test)/.test(q)) || c.name.toLowerCase().includes(q) || (c.username || "").toLowerCase().includes(q) || (c.phone || "").includes(q.replace(/\D/g, "") || "~"));
 }
 function renderTgList() {
   const list = tgShown();
-  $("tgList").innerHTML = list.slice(0, 1000).map(c => `
+  $("tgList").innerHTML = list.slice(0, 1000).map(c => c.self ? `
+    <label class="tg-self"><input type="checkbox" data-peer="${esc(c.peer)}" ${tgPicked.has(c.peer) ? "checked" : ""}>
+      <span class="avatar sm">📌</span>
+      <span class="who"><b>Saved Messages (you)</b><small>Only you see these · use it for a test send</small></span>
+    </label>` : `
     <label><input type="checkbox" data-peer="${esc(c.peer)}" ${tgPicked.has(c.peer) ? "checked" : ""}>
       <span class="avatar sm">${esc((c.name || "?").trim().charAt(0).toUpperCase())}</span>
       <span class="who"><b>${esc(c.name)}</b><small>${[c.username ? "@" + c.username : "", c.phone ? "+" + c.phone : "", c.lastAt ? "last chat " + ago(c.lastAt) : ""].filter(Boolean).map(esc).join(" · ")}</small></span>
@@ -2760,7 +2766,8 @@ function updateTgCount() {
 $("tgList").addEventListener("change", (e) => { const p = e.target.dataset.peer; if (!p) return; e.target.checked ? tgPicked.add(p) : tgPicked.delete(p); updateTgCount(); });
 $("tgSearch").addEventListener("input", renderTgList);
 $("tgSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
-$("tgAll").onclick = () => { tgShown().forEach(c => tgPicked.add(c.peer)); renderTgList(); updateTgCount(); };
+// Select all never adds your own Saved Messages to a real campaign
+$("tgAll").onclick = () => { tgShown().forEach(c => { if (!c.self) tgPicked.add(c.peer); }); renderTgList(); updateTgCount(); };
 $("tgNone").onclick = () => { tgPicked.clear(); renderTgList(); updateTgCount(); };
 const closeTg = () => $("tgModal").classList.add("hidden");
 $("tgClose").onclick = closeTg;
