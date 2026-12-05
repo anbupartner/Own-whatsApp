@@ -2816,7 +2816,7 @@ function drawUsers() {
       <td><div class="u-actions">
         ${u.role === "admin" ? "" : `<button data-uact="access" data-u="${esc(u.username)}">⏱ Access</button>`}
         <button data-uact="reset" data-u="${esc(u.username)}">Reset password</button>
-        <button data-uact="role" data-u="${esc(u.username)}" data-role="${u.role === "admin" ? "user" : "admin"}">${u.role === "admin" ? "Make user" : "Make admin"}</button>
+        ${u.role === "admin" && u.username !== me ? `<button data-uact="role" data-u="${esc(u.username)}" data-role="user">Make user</button>` : ""}
         <button data-uact="delete" data-u="${esc(u.username)}" class="danger" ${u.username === me ? "disabled" : ""}>Delete</button>
       </div></td>
     </tr>`).join("") || `<tr><td colspan="5" class="hint">No users yet.</td></tr>`;
