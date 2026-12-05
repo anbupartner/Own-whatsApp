@@ -221,7 +221,28 @@
   .msg-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
   .msg-wrap.drag { border-color: var(--accent); border-style: dashed; background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
   .msg-wrap textarea#msg { border: 0 !important; box-shadow: none !important; background: transparent; border-radius: 14px; }
-  .msg-img { display: flex; gap: 12px; align-items: center; padding: 10px 10px 0; }
+  .msg-img { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; padding: 10px 10px 0; }
+  .msg-img .pic { position: relative; }
+  .msg-img .pic img { width: 88px; height: 88px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  .msg-img .pic .n { position: absolute; left: 5px; bottom: 5px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; border-radius: 6px; padding: 0 5px; }
+  .msg-img .pic .x { position: absolute; top: -7px; right: -7px; width: 24px; height: 24px; padding: 0; border-radius: 50%; font-size: 12px; line-height: 22px; display: grid; place-items: center; box-shadow: var(--shadow-xs); }
+  .msg-img .pic-note { flex: 1 1 160px; align-self: center; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .att-files { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .att-files .f { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+  .att-files .f .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .att-files .f .sz { color: var(--muted); font-size: 12px; }
+  .att-files .f button { padding: 3px 9px; box-shadow: none; }
+  .bubble .att.album { display: block; padding: 0; background: transparent; margin: -2px -4px 6px; }
+  .bubble .att.album .att-doc { margin: 0 0 4px; }
+  .bubble .att-imgs { display: grid; gap: 3px; margin: 0 0 6px; border-radius: 8px; overflow: hidden; }
+  .bubble .att-imgs.n2, .bubble .att-imgs.n3, .bubble .att-imgs.n4 { grid-template-columns: 1fr 1fr; }
+  .bubble .att-imgs img { width: 100%; height: 100%; max-height: 260px; object-fit: cover; display: block; aspect-ratio: auto; }
+  .bubble .att-imgs:not(.n1) img { aspect-ratio: 1; }
+  .bubble .att-imgs.n3 > :first-child { grid-column: span 2; aspect-ratio: 2 / 1; }
+  .bubble .att-imgs .more { position: relative; }
+  .bubble .att-imgs .more span { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; font-size: 22px; font-weight: 600; }
+  .bubble .att-doc { display: flex; gap: 8px; align-items: center; padding: 7px 8px; margin: 0 -2px 6px; border-radius: 8px; background: rgba(0,0,0,.06); font-size: 12.5px; }
+  .bubble .att-doc .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .msg-img img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
   .msg-img .meta { font-size: 12.5px; color: var(--muted); line-height: 1.5; min-width: 0; }
   .msg-img .meta b { color: var(--text); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
@@ -861,7 +882,7 @@
 This is a quick update from our team. Reply STOP if you don't want these messages.</textarea>
           <div class="msg-tools">
             <button type="button" id="msgImgBtn">🖼 Add image</button>
-            <input type="file" id="msgImgFile" accept="image/jpeg,image/png" class="hidden" />
+            <input type="file" id="msgImgFile" accept="image/jpeg,image/png" multiple class="hidden" />
             <span class="hint" id="msgImgHint">or paste (Ctrl+V) or drop an image into the message</span>
           </div>
         </div>
@@ -869,13 +890,14 @@ This is a quick update from our team. Reply STOP if you don't want these message
       </div>
 
       <details class="fold" id="attachBlock">
-        <summary>📎 Attach an image or document <span class="hint" style="margin:0;font-weight:400">(optional)</span></summary>
+        <summary>📎 Attach files <span class="hint" style="margin:0;font-weight:400" id="attCount">(optional)</span></summary>
         <div class="fold-body">
-          <label for="attFile" style="margin-top:0">Image (JPEG/PNG, up to 5 MB) or document (PDF, Word, Excel…)</label>
+          <label for="attFile" style="margin-top:0">Files sent as documents (PDF, Word, Excel, images…). Pictures to show in the chat go in the message box above.</label>
           <div class="row">
-            <input type="file" id="attFile" class="grow" accept="image/jpeg,image/png,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" />
-            <button id="attClear">Remove</button>
+            <input type="file" id="attFile" class="grow" multiple accept="image/jpeg,image/png,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" />
+            <button id="attClear">Remove all</button>
           </div>
+          <div class="att-files" id="attFiles"></div>
           <label for="attLink">…or a public link to the file</label>
           <div class="row">
             <input id="attLink" class="grow" placeholder="https://example.com/brochure.pdf" />
@@ -2160,8 +2182,9 @@ function fill(tpl, c) {
   });
 }
 function messageFor(c) {
-  const a = currentAttachment();
-  const prefix = a ? `${a.kind === "image" ? "🖼" : "📄"} ${a.name}\n` : "";
+  const all = allAttachments();
+  const nImg = msgImages.length, nFile = all.length - nImg;
+  const prefix = all.length ? [nImg && `🖼 ${nImg} picture${nImg === 1 ? "" : "s"}`, nFile && `📄 ${nFile} file${nFile === 1 ? "" : "s"}`].filter(Boolean).join(" · ") + "\n" : "";
   if (useTemplate()) {
     const params = tplParams(c);
     return prefix + `[template: ${$("tplName").value}]` + (params.length ? " " + params.join(" | ") : "");
@@ -2170,9 +2193,9 @@ function messageFor(c) {
 }
 // Text for the chat; in manual mode a link attachment is appended to it
 function manualText(c) {
-  const a = currentAttachment();
+  const link = attLinkValue();
   const text = fill($("msg").value, c);
-  return mode === "manual" && a?.source === "link" ? `${text}\n${a.link}` : text;
+  return mode === "manual" && link ? `${text}\n${link}` : text;
 }
 function tplParams(c) {
   return $("tplParams").value.split("\n").map(s => s.trim()).filter(Boolean).map(s => fill(s, c));
@@ -2236,40 +2259,71 @@ function applyMessageUi() {
 }
 $("apiType").addEventListener("change", () => { applyMessageUi(); render(); });
 
-// ---------- Attachment ----------
-let attachment = null; // { file, kind: "image"|"document", mediaId, url }
+// ---------- Attachments ----------
+// Pictures in the message (sent as pictures, the message is the first one's caption) and files attached
+// (sent as documents). WhatsApp/Telegram send each as its own message, pictures first.
+const MAX_ATTACH = 10;
 const IMAGE_TYPES = ["image/jpeg", "image/png"];
 const fmtSize = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.ceil(b / 1024) + " KB";
+let msgImages = []; // [{ file, kind: "image", url, mediaId, tgUploadId }]
+let attFiles = [];  // [{ file, kind: "document", mediaId, tgUploadId }]
+const attLinkValue = () => $("attLink").value.trim();
+const attTotal = () => msgImages.length + attFiles.length + (attLinkValue() ? 1 : 0);
 
-function useAttachmentFile(f) {
-  const isImg = f.type.startsWith("image/");
-  if (isImg && !IMAGE_TYPES.includes(f.type)) { alert("Images must be JPEG or PNG. Convert the image, or send it as a document by zipping it."); return false; }
-  const kind = isImg ? "image" : "document";
-  const max = cfg.maxUpload[kind];
-  if (f.size > max) { alert(`File is ${fmtSize(f.size)}. The limit for ${kind}s is ${fmtSize(max)}.`); return false; }
-  if (attachment?.url) URL.revokeObjectURL(attachment.url);
-  // pasted screenshots come without a useful name
-  const file = !f.name || f.name === "image.png" ? new File([f], `image-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.${f.type === "image/png" ? "png" : "jpg"}`, { type: f.type }) : f;
-  attachment = { file, kind, mediaId: null, url: kind === "image" ? URL.createObjectURL(file) : null };
-  $("attLink").value = "";
-  render();
-  return true;
+// pasted screenshots come without a useful name
+const namedFile = (f, i = 0) => !f.name || f.name === "image.png"
+  ? new File([f], `image-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}${i ? "-" + (i + 1) : ""}.${f.type === "image/png" ? "png" : "jpg"}`, { type: f.type }) : f;
+
+// Add pictures to the message. Returns how many were added.
+function addMsgImages(files) {
+  let added = 0;
+  for (const [i, f0] of [...files].entries()) {
+    if (!f0.type.startsWith("image/")) { addAttFiles([f0]) && added++; continue; }
+    if (!IMAGE_TYPES.includes(f0.type)) { alert(`${f0.name || "This image"}: pictures must be JPEG or PNG. Convert it, or attach it as a file below.`); continue; }
+    if (f0.size > cfg.maxUpload.image) { alert(`${f0.name}: ${fmtSize(f0.size)}. Pictures can be up to ${fmtSize(cfg.maxUpload.image)}; attach it as a file instead.`); continue; }
+    if (attTotal() >= MAX_ATTACH) { alert(`Up to ${MAX_ATTACH} pictures and files per message.`); break; }
+    const file = namedFile(f0, i);
+    msgImages.push({ file, kind: "image", url: URL.createObjectURL(file), mediaId: null, tgUploadId: null });
+    added++;
+  }
+  if (added) render();
+  return added;
 }
-$("attFile").addEventListener("change", (e) => {
-  const f = e.target.files[0];
-  if (!f) return;
-  if (!useAttachmentFile(f)) e.target.value = "";
-});
-// Image straight into the message: button, paste or drop
+// Attach files (sent as documents). Returns how many were added.
+function addAttFiles(files) {
+  let added = 0;
+  for (const f0 of files) {
+    if (f0.size > cfg.maxUpload.document) { alert(`${f0.name}: ${fmtSize(f0.size)}. Files can be up to ${fmtSize(cfg.maxUpload.document)} here; use a public link for bigger files.`); continue; }
+    if (attTotal() >= MAX_ATTACH) { alert(`Up to ${MAX_ATTACH} pictures and files per message.`); break; }
+    attFiles.push({ file: namedFile(f0), kind: "document", mediaId: null, tgUploadId: null });
+    added++;
+  }
+  if (added) render();
+  return added;
+}
+function removeMsgImage(i) { const x = msgImages.splice(i, 1)[0]; if (x?.url) URL.revokeObjectURL(x.url); copyIdx = 0; render(); }
+function removeAttFile(i) { attFiles.splice(i, 1); render(); }
+function clearAllAttachments() {
+  msgImages.forEach(x => x.url && URL.revokeObjectURL(x.url));
+  msgImages = []; attFiles = []; $("attFile").value = ""; $("attLink").value = ""; copyIdx = 0; render();
+}
+
+$("attFile").addEventListener("change", (e) => { addAttFiles([...e.target.files]); e.target.value = ""; });
+$("attClear").onclick = () => { attFiles = []; $("attFile").value = ""; $("attLink").value = ""; render(); };
+["attLink", "attLinkKind"].forEach(id => $(id).addEventListener("input", () => render()));
+$("attFiles").addEventListener("click", (e) => { const b = e.target.closest("button[data-rmf]"); if (b) removeAttFile(Number(b.dataset.rmf)); });
+
+// Pictures straight into the message: button, paste or drop
 $("msgImgBtn").onclick = () => $("msgImgFile").click();
-$("msgImgFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) useAttachmentFile(f); e.target.value = ""; });
+$("msgImgFile").addEventListener("change", (e) => { addMsgImages([...e.target.files]); e.target.value = ""; });
 $("msg").addEventListener("paste", (e) => {
   const d = e.clipboardData;
-  const f = [...(d?.files || [])].find(x => x.type.startsWith("image/"))
-    || [...(d?.items || [])].filter(i => i.kind === "file" && i.type.startsWith("image/")).map(i => i.getAsFile()).find(Boolean);
-  if (!f) return; // plain text: paste as usual
+  let files = [...(d?.files || [])].filter(x => x.type.startsWith("image/"));
+  if (!files.length) files = [...(d?.items || [])].filter(i => i.kind === "file" && i.type.startsWith("image/")).map(i => i.getAsFile()).filter(Boolean);
+  if (!files.length) return; // plain text: paste as usual
   e.preventDefault();
-  if (useAttachmentFile(f)) toast("Image added to the message");
+  const n = addMsgImages(files);
+  if (n) toast(n === 1 ? "Picture added to the message" : `${n} pictures added to the message`);
 });
 ["dragenter", "dragover"].forEach(t => $("msgWrap").addEventListener(t, (e) => {
   if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
@@ -2277,70 +2331,79 @@ $("msg").addEventListener("paste", (e) => {
 }));
 ["dragleave", "drop"].forEach(t => $("msgWrap").addEventListener(t, (e) => { if (t === "dragleave" && $("msgWrap").contains(e.relatedTarget)) return; $("msgWrap").classList.remove("drag"); }));
 $("msgWrap").addEventListener("drop", (e) => {
-  const f = e.dataTransfer?.files?.[0];
-  if (!f) return;
+  const files = [...(e.dataTransfer?.files || [])];
+  if (!files.length) return;
   e.preventDefault();
-  if (useAttachmentFile(f)) toast(f.type.startsWith("image/") ? "Image added to the message" : "Document attached");
+  const imgs = files.filter(x => x.type.startsWith("image/")).length;
+  const n = addMsgImages(files);
+  if (n) toast(imgs === files.length ? (n === 1 ? "Picture added to the message" : `${n} pictures added to the message`) : `${n} added (pictures in the message, other files attached)`);
 });
-const removeAttachment = () => {
-  if (attachment?.url) URL.revokeObjectURL(attachment.url);
-  attachment = null; $("attFile").value = ""; $("attLink").value = ""; render();
-};
-$("attClear").onclick = removeAttachment;
-["attLink", "attLinkKind"].forEach(id => $(id).addEventListener("input", () => {
-  if ($("attLink").value.trim() && attachment) { if (attachment.url) URL.revokeObjectURL(attachment.url); attachment = null; $("attFile").value = ""; }
-  render();
-}));
+$("msgImg").addEventListener("click", (e) => { const b = e.target.closest("button[data-rmi]"); if (b) removeMsgImage(Number(b.dataset.rmi)); });
 
-// Current attachment as { kind, name, source: "file"|"link" } or null
-function currentAttachment() {
-  if (attachment) return { kind: attachment.kind, name: attachment.file.name, source: "file" };
-  const link = $("attLink").value.trim();
-  if (link) return { kind: $("attLinkKind").value, name: decodeURIComponent(link.split("?")[0].split("/").pop() || "file"), source: "link", link };
-  return null;
+// Everything to send, in order, as { kind, name, source: "file"|"link", item?, link? }
+function allAttachments() {
+  const out = [...msgImages, ...attFiles].map(x => ({ kind: x.kind, name: x.file.name, source: "file", item: x, size: x.file.size }));
+  const link = attLinkValue();
+  if (link) out.push({ kind: $("attLinkKind").value, name: decodeURIComponent(link.split("?")[0].split("/").pop() || "file"), source: "link", link });
+  return out;
 }
+// Older single-attachment callers: the first one, or null
+const currentAttachment = () => allAttachments()[0] || null;
 
 function renderAttachment() {
-  const a = currentAttachment();
-  const box = $("attPreview");
-  box.classList.toggle("hidden", !a);
-  $("copyImg").classList.toggle("hidden", !(a && a.source === "file" && a.kind === "image"));
-  const mi = $("msgImg");
-  mi.classList.toggle("hidden", !a);
-  $("msgImgBtn").textContent = a && a.kind === "image" ? "🖼 Change image" : "🖼 Add image";
-  if (!a) { $("attHint").textContent = ""; $("manualAttHint").textContent = ""; box.classList.remove("big"); $("msgImgHint").textContent = "or paste (Ctrl+V) or drop an image into the message"; return; }
-  const imgFile = a.source === "file" && a.kind === "image";
-  const thumb = imgFile
-    ? `<img src="${attachment.url}" alt="">`
-    : `<div class="icon">${a.kind === "image" ? "🖼" : "📄"}</div>`;
-  // the phone preview shows a picture the way WhatsApp/Telegram do: full width above the text
-  box.classList.toggle("big", imgFile);
-  box.innerHTML = imgFile ? `<img src="${attachment.url}" alt="">` : `${thumb}<div class="meta"><b>${esc(a.name)}</b><br>${a.kind}${a.source === "file" ? " · " + fmtSize(attachment.file.size) : " · link"}</div>`;
-  mi.innerHTML = `${imgFile ? `<img src="${attachment.url}" alt="Image in the message">` : `<div class="icon" style="font-size:34px">${a.kind === "image" ? "🖼" : "📄"}</div>`}
-    <div class="meta"><b>${esc(a.name)}</b>${a.kind === "image" ? "Image" : "Document"}${a.source === "file" ? " · " + fmtSize(attachment.file.size) : " · link"}<br>Sent with your message below as its caption.</div>
-    <button type="button" class="x" id="msgImgX" title="Remove" aria-label="Remove the attachment">✕</button>`;
-  $("msgImgX").onclick = removeAttachment;
-  $("msgImgHint").textContent = mode === "api" ? "Caption: up to 1024 characters." : (a.kind === "image" && a.source === "file" ? "Opening chats can't carry files: after a chat opens, click Copy image and press Ctrl+V." : "");
+  const all = allAttachments();
+  const imgs = msgImages, files = all.filter(a => a.kind !== "image" || a.source === "link");
+  const linkImg = all.find(a => a.source === "link" && a.kind === "image");
 
+  // the message box: picture tiles
+  const mi = $("msgImg");
+  mi.classList.toggle("hidden", !imgs.length);
+  mi.innerHTML = imgs.map((x, i) => `<div class="pic"><img src="${x.url}" alt="Picture ${i + 1}: ${esc(x.file.name)}" title="${esc(x.file.name)} · ${fmtSize(x.file.size)}"><span class="n">${i + 1}</span>
+      <button type="button" class="x" data-rmi="${i}" title="Remove this picture" aria-label="Remove picture ${i + 1}">✕</button></div>`).join("")
+    + (imgs.length ? `<div class="pic-note">${imgs.length === 1 ? "1 picture" : imgs.length + " pictures"} · your message below is the caption${imgs.length > 1 ? " of the first" : ""}.</div>` : "");
+  $("msgImgBtn").textContent = imgs.length ? "🖼 Add more" : "🖼 Add image";
+  $("msgImgHint").textContent = !imgs.length ? "or paste (Ctrl+V) or drop pictures into the message"
+    : mode === "api" ? "Each picture is sent as its own message; the caption can be up to 1024 characters."
+    : "Opening chats can't carry pictures: after a chat opens, use Copy image and press Ctrl+V for each.";
+
+  // the Attach section: file list
+  $("attFiles").innerHTML = attFiles.map((x, i) => `<div class="f"><span>📄</span><span class="nm" title="${esc(x.file.name)}">${esc(x.file.name)}</span><span class="sz">${fmtSize(x.file.size)}</span><button type="button" data-rmf="${i}" aria-label="Remove ${esc(x.file.name)}">✕</button></div>`).join("");
+  const nFiles = attFiles.length + (attLinkValue() ? 1 : 0);
+  $("attCount").textContent = nFiles ? `(${nFiles} file${nFiles === 1 ? "" : "s"})` : "(optional)";
+
+  // phone preview: pictures grouped like a chat album, then files
+  const box = $("attPreview");
+  box.classList.toggle("hidden", !all.length);
+  box.classList.remove("big");
+  box.classList.add("album");
+  const shown = imgs.slice(0, 4);
+  const grid = shown.length ? `<div class="att-imgs n${shown.length}">${shown.map((x, i) => i === 3 && imgs.length > 4
+      ? `<div class="more"><img src="${x.url}" alt=""><span>+${imgs.length - 3}</span></div>` : `<img src="${x.url}" alt="">`).join("")}</div>` : "";
+  box.innerHTML = grid + files.map(a => `<div class="att-doc"><span>${a.kind === "image" ? "🖼" : "📄"}</span><span class="nm">${esc(a.name)}</span><span>${a.source === "file" ? fmtSize(a.size) : "link"}</span></div>`).join("");
+
+  // copy-image button (manual mode): one picture at a time
+  $("copyImg").classList.toggle("hidden", !imgs.length);
+  if (imgs.length) { copyIdx = Math.min(copyIdx, imgs.length - 1); $("copyImg").textContent = imgs.length > 1 ? `📋 Copy image ${copyIdx + 1} of ${imgs.length}` : "📋 Copy image"; }
+
+  if (!all.length) { $("attHint").textContent = ""; $("manualAttHint").textContent = ""; return; }
   const isTpl = useTemplate();
-  $("attHint").textContent = mode === "api" && isTg()
-    ? "The message above is sent as the file's caption (up to 1024 characters)."
-    : mode === "api"
-    ? (isTpl ? "Template mode: the attachment goes in the template header, so the template must have an IMAGE or DOCUMENT header."
-             : "Free text mode: the message above is sent as the caption (up to 1024 characters).")
-    : "";
-  $("manualAttHint").textContent = a.source === "link"
-    ? "The link is added to the end of the message."
-    : a.kind === "image"
-      ? `${chName()} links can't carry files: after a chat opens, click Copy image and press Ctrl+V in the chat.`
-      : `${chName()} links can't carry files: after a chat opens, attach the document with the 📎 button.`;
+  $("attHint").textContent = mode !== "api" ? ""
+    : isTpl ? (all.length > 1 ? "Template mode sends only one attachment (in the template header). Remove the others." : "Template mode: the attachment goes in the template header, so the template must have an IMAGE or DOCUMENT header.")
+    : all.length > 1 ? `${all.length} attachments: each is sent as its own message, pictures first; your text is the caption of the first.`
+    : "Your message is sent as the caption (up to 1024 characters).";
+  const notes = [];
+  if (imgs.length) notes.push(imgs.length > 1 ? `after a chat opens, click Copy image and press Ctrl+V for each of the ${imgs.length} pictures` : "after a chat opens, click Copy image and press Ctrl+V in the chat");
+  if (attFiles.length) notes.push("attach the file" + (attFiles.length > 1 ? "s" : "") + " with the 📎 button");
+  $("manualAttHint").textContent = (notes.length ? `${chName()} links can't carry files: ${notes.join(", then ")}.` : "") + (attLinkValue() ? " The link is added to the end of the message." : "");
 }
 
-// Copy the image to the clipboard as PNG (the only image type browsers can copy)
+// Copy a picture to the clipboard as PNG (the only image type browsers can copy); next click copies the next one
+let copyIdx = 0;
 $("copyImg").onclick = async () => {
-  if (!attachment || attachment.kind !== "image") return;
+  const x = msgImages[copyIdx];
+  if (!x) return;
   try {
-    const png = attachment.file.type === "image/png" ? attachment.file : await new Promise((resolve, reject) => {
+    const png = x.file.type === "image/png" ? x.file : await new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
         const cv = document.createElement("canvas");
@@ -2349,54 +2412,56 @@ $("copyImg").onclick = async () => {
         cv.toBlob(b => b ? resolve(b) : reject(new Error("Could not convert image")), "image/png");
       };
       img.onerror = () => reject(new Error("Could not read image"));
-      img.src = attachment.url;
+      img.src = x.url;
     });
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-    $("copyImg").textContent = "Copied ✓";
-    setTimeout(() => $("copyImg").textContent = "Copy image", 1500);
+    const n = msgImages.length;
+    $("copyImg").textContent = n > 1 ? `Copied ${copyIdx + 1} of ${n} ✓` : "Copied ✓";
+    copyIdx = (copyIdx + 1) % n;
+    setTimeout(renderAttachment, 1500);
   } catch (e) { alert("Could not copy the image: " + e.message); }
 };
 
-// Telegram: upload the file to this app once; the server sends it from the Telegram account
-async function mediaForTelegram() {
-  const a = currentAttachment();
-  if (!a) return null;
-  if (a.source === "link") {
-    if (!/^https:\/\//i.test(a.link)) throw new Error("The attachment link must start with https://");
-    return { kind: a.kind, link: a.link, filename: a.name };
+const uploadHeaders = (x) => ({ "Content-Type": x.file.type || "application/octet-stream", "X-Filename": encodeURIComponent(x.file.name), "X-Kind": x.kind });
+
+// Telegram: upload each file to this app once; the server sends them from the Telegram account
+async function mediasForTelegram() {
+  const out = [];
+  for (const a of allAttachments()) {
+    if (a.source === "link") {
+      if (!/^https:\/\//i.test(a.link)) throw new Error("The attachment link must start with https://");
+      out.push({ kind: a.kind, link: a.link, filename: a.name }); continue;
+    }
+    const x = a.item;
+    if (!x.tgUploadId) {
+      $("stats").textContent = `Uploading ${x.file.name}…`;
+      const r = await (await fetch("/api/campaigns/upload", { method: "POST", headers: uploadHeaders(x), body: x.file })).json();
+      if (!r.ok) throw new Error(`Upload of ${x.file.name} failed: ${r.error}`);
+      x.tgUploadId = r.uploadId;
+    }
+    out.push({ uploadId: x.tgUploadId });
   }
-  if (!attachment.tgUploadId) {
-    $("stats").textContent = `Uploading ${attachment.file.name}…`;
-    const r = await (await fetch("/api/campaigns/upload", {
-      method: "POST",
-      headers: { "Content-Type": attachment.file.type || "application/octet-stream", "X-Filename": encodeURIComponent(attachment.file.name) },
-      body: attachment.file,
-    })).json();
-    if (!r.ok) throw new Error("Upload failed: " + r.error);
-    attachment.tgUploadId = r.uploadId;
-  }
-  return { uploadId: attachment.tgUploadId };
+  return out;
 }
 
-// Upload the file once (API mode) and return the media object for /api/send
-async function mediaForApi() {
-  const a = currentAttachment();
-  if (!a) return null;
-  if (a.source === "link") {
-    if (!/^https:\/\//i.test(a.link)) throw new Error("The attachment link must start with https://");
-    return { kind: a.kind, link: a.link, filename: a.name };
+// WhatsApp (API mode): upload each file to Meta once and return the media objects for /api/send
+async function mediasForApi() {
+  const out = [];
+  for (const a of allAttachments()) {
+    if (a.source === "link") {
+      if (!/^https:\/\//i.test(a.link)) throw new Error("The attachment link must start with https://");
+      out.push({ kind: a.kind, link: a.link, filename: a.name }); continue;
+    }
+    const x = a.item;
+    if (!x.mediaId) {
+      $("stats").textContent = `Uploading ${x.file.name}…`;
+      const r = await (await fetch("/api/upload", { method: "POST", headers: uploadHeaders(x), body: x.file })).json();
+      if (!r.ok) throw new Error(`Upload of ${x.file.name} failed: ${r.error}`);
+      x.mediaId = r.id;
+    }
+    out.push({ kind: x.kind, id: x.mediaId, filename: x.file.name });
   }
-  if (!attachment.mediaId) {
-    $("stats").textContent = `Uploading ${attachment.file.name}…`;
-    const r = await (await fetch("/api/upload", {
-      method: "POST",
-      headers: { "Content-Type": attachment.file.type || "application/octet-stream", "X-Filename": encodeURIComponent(attachment.file.name) },
-      body: attachment.file,
-    })).json();
-    if (!r.ok) throw new Error("Upload failed: " + r.error);
-    attachment.mediaId = r.id;
-  }
-  return { kind: attachment.kind, id: attachment.mediaId, filename: attachment.file.name };
+  return out;
 }
 
 // ---------- Mode tabs ----------
@@ -2517,6 +2582,7 @@ function messageProblem() {
   if (!contacts.length) return "Load contacts first.";
   const isTpl = useTemplate();
   if (isTpl && !$("tplName").value.trim()) return "Enter a template name.";
+  if (isTpl && attTotal() > 1) return "A template can carry only one attachment (in its header). Remove the others.";
   if (!isTpl && !currentAttachment() && !$("msg").value.trim()) return "Write a message or add an attachment.";
   return null;
 }
@@ -2534,8 +2600,8 @@ async function runBroadcast() {
 
   running = true; stopFlag = false;
   $("startBtn").disabled = true; $("stopBtn").disabled = false;
-  let media = null;
-  try { media = isTg() ? await mediaForTelegram() : await mediaForApi(); }
+  let medias = [];
+  try { medias = isTg() ? await mediasForTelegram() : await mediasForApi(); }
   catch (e) { running = false; $("startBtn").disabled = false; $("stopBtn").disabled = true; render(); return fail(e.message); }
   const batchSize = Math.max(0, Number($("batchSize").value) || 0);
   const batchPause = Math.max(0, Number($("batchPause").value) || 0) * 1000;
@@ -2548,7 +2614,7 @@ async function runBroadcast() {
       : isTpl
       ? { to: c.phone, type: "template", template: { name: $("tplName").value.trim(), language: $("tplLang").value.trim(), params: tplParams(c) } }
       : { to: c.phone, type: "text", text: fill($("msg").value, c) };
-    if (media) body.media = media;
+    if (medias.length) body.medias = medias;
     try {
       const r = await (await fetch(isTg() ? "/api/telegram/send" : "/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
       if (r.floodWait != null) {
@@ -2606,22 +2672,17 @@ $("campSave").onclick = async () => {
     at = t.toISOString();
   }
   const isTpl = useTemplate();
-  const a = currentAttachment();
+  const all = allAttachments();
   const btn = $("campSave");
   btn.disabled = true;
   try {
-    let media = null;
-    if (a?.source === "file") {
-      btn.textContent = "Uploading attachment…";
-      const r = await api("/api/campaigns/upload", {
-        method: "POST",
-        headers: { "Content-Type": attachment.file.type || "application/octet-stream", "X-Filename": encodeURIComponent(attachment.file.name) },
-        body: attachment.file,
-      });
-      if (!r.ok) throw new Error(r.error);
-      media = { source: "upload", uploadId: r.uploadId };
-    } else if (a?.source === "link") {
-      media = { source: "link", kind: a.kind, link: a.link, filename: a.name };
+    const medias = [];
+    for (const [i, a] of all.entries()) {
+      if (a.source === "link") { medias.push({ source: "link", kind: a.kind, link: a.link, filename: a.name }); continue; }
+      btn.textContent = all.length > 1 ? `Uploading attachment ${i + 1} of ${all.length}…` : "Uploading attachment…";
+      const r = await api("/api/campaigns/upload", { method: "POST", headers: uploadHeaders(a.item), body: a.item.file });
+      if (!r.ok) throw new Error(`${a.name}: ${r.error}`);
+      medias.push({ source: "upload", uploadId: r.uploadId });
     }
     btn.textContent = "Saving…";
     const r = await api("/api/campaigns", {
@@ -2633,7 +2694,7 @@ $("campSave").onclick = async () => {
         schedule: { type, at, time: $("schedTime").value, every: Number($("schedEvery").value), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
         interval: { min: $("delayMin").value, max: $("delayMax").value, batchSize: $("batchSize").value, batchPause: $("batchPause").value },
         message: isTpl ? { type: "template", template: { name: $("tplName").value.trim(), language: $("tplLang").value.trim() } } : { type: "text" },
-        media,
+        medias,
         contacts: list.map(c => ({ phone: c.phone, tg: c.tg || "", name: c.data.name || "", text: fill($("msg").value, c), params: isTpl ? tplParams(c) : [] })),
         // Kept so "Load into page" can put this campaign back on the page
         page: {
@@ -2693,7 +2754,9 @@ function renderCampaigns(st) {
   const warn = waiting.length ? `<div class="notice" style="grid-column:1/-1;margin:0">The ${waiting.join(" and the ")} yet, so those campaigns are saved but not sent automatically (scheduled runs are skipped). Use <b>Load into page</b> to send one with Manual mode.</div>` : "";
   box.innerHTML = warn + st.campaigns.map(c => {
     const what = c.message.type === "template" ? `template “${esc(c.message.template.name)}”` : "free text";
-    const att = c.media ? ` · ${c.media.kind === "image" ? "🖼" : "📄"} ${esc(c.media.filename)}` : "";
+    const cm = c.medias || (c.media ? [c.media] : []);
+    const att = cm.length === 1 ? ` · ${cm[0].kind === "image" ? "🖼" : "📄"} ${esc(cm[0].filename)}`
+      : cm.length ? ` · 📎 ${cm.length} attachments (${cm.map(m => esc(m.filename)).join(", ")})` : "";
     // Sending controls depend on the run's state: idle, queued, sending, or stopped (held)
     const id = c.id;
     const noApi = !ready(c) ? `disabled title="${c.channel === "telegram" ? "Connect the Telegram account on the Setup page first" : "Needs the WhatsApp Cloud API settings"}"` : "";
@@ -2769,16 +2832,16 @@ async function loadCampaignIntoPage(id) {
   $("apiType").value = p.apiType;
   $("apiType").dispatchEvent(new Event("change"));
   // Attachment: a link can be restored; a file has to be chosen again
-  $("attClear").click();
-  if (r.media?.source === "link" && r.media.link) {
-    $("attLink").value = r.media.link; $("attLinkKind").value = r.media.kind;
-    $("attLink").dispatchEvent(new Event("input"));
-  }
+  clearAllAttachments();
+  const rm = r.medias || (r.media ? [r.media] : []);
+  const lk = rm.find(m => m.source === "link" && m.link);
+  if (lk) { $("attLink").value = lk.link; $("attLinkKind").value = lk.kind; $("attLink").dispatchEvent(new Event("input")); }
   loadContacts();
   showView("send");
   window.scrollTo({ top: 0, behavior: "smooth" });
   toast(`Loaded “${r.name}”`);
-  const note = r.media?.source === "file" ? ` Its attachment (${r.media.filename}) isn't loaded; choose the file again if you need it.` : "";
+  const missing = rm.filter(m => m.source === "file").map(m => m.filename);
+  const note = missing.length ? ` Its attachment${missing.length > 1 ? "s" : ""} (${missing.join(", ")}) ${missing.length > 1 ? "aren't" : "isn't"} loaded; add ${missing.length > 1 ? "them" : "it"} again if you need ${missing.length > 1 ? "them" : "it"}.` : "";
   $("contactInfo").textContent += ` Loaded from campaign “${r.name}”.${note}`;
 }
 
