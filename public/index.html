@@ -548,6 +548,13 @@
     background: linear-gradient(90deg, var(--warn-soft), color-mix(in srgb, var(--warn-soft) 70%, var(--card))); color: var(--warn); border-bottom: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); }
   #planBar.last { background: linear-gradient(90deg, var(--err-soft), color-mix(in srgb, var(--err-soft) 70%, var(--card))); color: var(--err); border-bottom-color: color-mix(in srgb, var(--err) 25%, transparent); }
   #accessModal form, #renewModal form { max-width: 460px; }
+  .u-search { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .u-search .sbox { position: relative; flex: 1 1 260px; max-width: 420px; }
+  .u-search .sbox input { width: 100%; padding-left: 36px; padding-right: 34px; }
+  .u-search .sbox .ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; font-size: 14px; }
+  .u-search .sbox button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 2px 8px; border: 0; background: transparent; box-shadow: none; color: var(--muted); font-size: 15px; }
+  #userSearch::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+  .u-search .count { font-size: 12.5px; color: var(--muted); }
   /* Users table: wraps instead of scrolling sideways */
   #usersTableWrap { overflow: visible; }
   #usersTable { table-layout: auto; }
@@ -1032,6 +1039,14 @@ This is a quick update from our team. Reply STOP if you don't want these message
       <div class="temp hidden" id="tempBox"></div>
     </section>
     <section class="card" style="margin-top:14px">
+      <div class="u-search">
+        <div class="sbox">
+          <span class="ic" aria-hidden="true">🔍</span>
+          <input id="userSearch" type="search" placeholder="Search name, username, number, email, state…" aria-label="Search users" autocomplete="off" spellcheck="false" />
+          <button type="button" id="userSearchClear" class="hidden" aria-label="Clear search">✕</button>
+        </div>
+        <span class="count" id="userCount"></span>
+      </div>
       <div class="table-wrap" id="usersTableWrap" style="margin-top:0;max-height:none">
         <table id="usersTable">
           <thead><tr><th>User</th><th>Role</th><th>Access</th><th>Activity</th><th></th></tr></thead>
@@ -2774,7 +2789,24 @@ function contactCell(u) {
   return `<span class="u-contact">📞 <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a><br>✉️ <a href="mailto:${esc(p.email)}">${esc(p.email)}</a><br>📍 ${esc([p.state, p.country].filter(Boolean).join(", "))}</span>`;
 }
 function renderUsers(list) {
+  usersCache = list;
+  drawUsers();
+}
+// What a user is found by: name, username, role, number (with or without spaces/+), email, state, country, plan status
+function userHaystack(u) {
+  const p = u.profile || {};
+  return [u.name, u.username, u.role === "admin" ? "admin" : "user", p.phone, String(p.phone || "").replace(/\D/g, ""), p.email, p.state, p.country,
+    u.expired ? "expired" : u.expiresAt ? planText(u.expiresAt) : "no limit", u.mustChange ? "must set a new password" : ""].join(" ").toLowerCase();
+}
+function drawUsers() {
   const me = cfg.user?.username;
+  const q = $("userSearch").value.trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  const all = usersCache;
+  const list = words.length ? all.filter(u => { const h = userHaystack(u); return words.every(w => h.includes(w) || h.includes(w.replace(/\D/g, "") || "\u0000")); }) : all;
+  $("userSearchClear").classList.toggle("hidden", !q);
+  $("userCount").textContent = words.length ? `${list.length} of ${all.length} user${all.length === 1 ? "" : "s"}` : `${all.length} user${all.length === 1 ? "" : "s"}`;
+  if (words.length && !list.length) { $("usersBody").innerHTML = `<tr><td colspan="5" class="hint">No users match “${esc(q)}”.</td></tr>`; return; }
   $("usersBody").innerHTML = list.map(u => `
     <tr>
       <td class="u-who"><b>${esc(u.name)}</b><span class="you">${u.username === me ? "(you)" : ""}</span><br><span class="hint" style="margin:0">${esc(u.username)}${u.mustChange ? " · must set a new password" : ""}</span>${contactCell(u)}</td>
@@ -2788,8 +2820,10 @@ function renderUsers(list) {
         <button data-uact="delete" data-u="${esc(u.username)}" class="danger" ${u.username === me ? "disabled" : ""}>Delete</button>
       </div></td>
     </tr>`).join("") || `<tr><td colspan="5" class="hint">No users yet.</td></tr>`;
-  usersCache = list;
 }
+$("userSearch").addEventListener("input", drawUsers);
+$("userSearch").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("userSearch").value) { e.stopPropagation(); $("userSearch").value = ""; drawUsers(); } });
+$("userSearchClear").onclick = () => { $("userSearch").value = ""; drawUsers(); $("userSearch").focus(); };
 // ---- Access periods ----
 // A plan of N days includes today: its last day is today + N − 1, and it ends at midnight after it.
 // "Days left" counts today, so the last day shows "1 day left"; the day after, it has expired.
