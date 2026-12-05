@@ -216,6 +216,21 @@
   .chip { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; border: none; font-weight: 600; }
   .att { display: flex; gap: 10px; align-items: center; font-size: 13px; }
   .att img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+  /* Image inside the message box */
+  .msg-wrap { border: 1px solid var(--line); border-radius: 14px; background: var(--card); transition: border-color .15s, box-shadow .15s; }
+  .msg-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .msg-wrap.drag { border-color: var(--accent); border-style: dashed; background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+  .msg-wrap textarea#msg { border: 0 !important; box-shadow: none !important; background: transparent; border-radius: 14px; }
+  .msg-img { display: flex; gap: 12px; align-items: center; padding: 10px 10px 0; }
+  .msg-img img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+  .msg-img .meta { font-size: 12.5px; color: var(--muted); line-height: 1.5; min-width: 0; }
+  .msg-img .meta b { color: var(--text); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+  .msg-img .x { margin-left: auto; align-self: flex-start; padding: 4px 9px; }
+  .msg-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 10px 8px; border-top: 1px solid var(--line); }
+  .msg-tools button { padding: 5px 10px; font-size: 12.5px; box-shadow: none; }
+  .msg-tools .hint { margin: 0; font-size: 12px; }
+  .bubble .att.big { display: block; padding: 0; background: transparent; margin: -2px -4px 6px; }
+  .bubble .att.big img { width: 100%; height: auto; max-height: 260px; object-fit: cover; border-radius: 8px; display: block; }
   .att .icon { width: 56px; height: 56px; display: grid; place-items: center; font-size: 26px; background: rgba(0,0,0,.06); border-radius: 8px; }
   .att .meta { min-width: 0; overflow-wrap: anywhere; }
 
@@ -840,8 +855,16 @@
 
       <div id="textBlock">
         <label for="msg">Your message</label>
-        <textarea id="msg" rows="6">Hi {name}, 👋
+        <div class="msg-wrap" id="msgWrap">
+          <div class="msg-img hidden" id="msgImg"></div>
+          <textarea id="msg" rows="6">Hi {name}, 👋
 This is a quick update from our team. Reply STOP if you don't want these messages.</textarea>
+          <div class="msg-tools">
+            <button type="button" id="msgImgBtn">🖼 Add image</button>
+            <input type="file" id="msgImgFile" accept="image/jpeg,image/png" class="hidden" />
+            <span class="hint" id="msgImgHint">or paste (Ctrl+V) or drop an image into the message</span>
+          </div>
+        </div>
         <div class="chips" id="chips"></div>
       </div>
 
@@ -2218,23 +2241,52 @@ let attachment = null; // { file, kind: "image"|"document", mediaId, url }
 const IMAGE_TYPES = ["image/jpeg", "image/png"];
 const fmtSize = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.ceil(b / 1024) + " KB";
 
+function useAttachmentFile(f) {
+  const isImg = f.type.startsWith("image/");
+  if (isImg && !IMAGE_TYPES.includes(f.type)) { alert("Images must be JPEG or PNG. Convert the image, or send it as a document by zipping it."); return false; }
+  const kind = isImg ? "image" : "document";
+  const max = cfg.maxUpload[kind];
+  if (f.size > max) { alert(`File is ${fmtSize(f.size)}. The limit for ${kind}s is ${fmtSize(max)}.`); return false; }
+  if (attachment?.url) URL.revokeObjectURL(attachment.url);
+  // pasted screenshots come without a useful name
+  const file = !f.name || f.name === "image.png" ? new File([f], `image-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.${f.type === "image/png" ? "png" : "jpg"}`, { type: f.type }) : f;
+  attachment = { file, kind, mediaId: null, url: kind === "image" ? URL.createObjectURL(file) : null };
+  $("attLink").value = "";
+  render();
+  return true;
+}
 $("attFile").addEventListener("change", (e) => {
   const f = e.target.files[0];
   if (!f) return;
-  const isImg = f.type.startsWith("image/");
-  if (isImg && !IMAGE_TYPES.includes(f.type)) { alert("WhatsApp images must be JPEG or PNG. Send other images as a document by zipping them, or convert them."); e.target.value = ""; return; }
-  const kind = isImg ? "image" : "document";
-  const max = cfg.maxUpload[kind];
-  if (f.size > max) { alert(`File is ${fmtSize(f.size)}. The WhatsApp limit for ${kind}s is ${fmtSize(max)}.`); e.target.value = ""; return; }
-  if (attachment?.url) URL.revokeObjectURL(attachment.url);
-  attachment = { file: f, kind, mediaId: null, url: kind === "image" ? URL.createObjectURL(f) : null };
-  $("attLink").value = "";
-  render();
+  if (!useAttachmentFile(f)) e.target.value = "";
 });
-$("attClear").onclick = () => {
+// Image straight into the message: button, paste or drop
+$("msgImgBtn").onclick = () => $("msgImgFile").click();
+$("msgImgFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) useAttachmentFile(f); e.target.value = ""; });
+$("msg").addEventListener("paste", (e) => {
+  const d = e.clipboardData;
+  const f = [...(d?.files || [])].find(x => x.type.startsWith("image/"))
+    || [...(d?.items || [])].filter(i => i.kind === "file" && i.type.startsWith("image/")).map(i => i.getAsFile()).find(Boolean);
+  if (!f) return; // plain text: paste as usual
+  e.preventDefault();
+  if (useAttachmentFile(f)) toast("Image added to the message");
+});
+["dragenter", "dragover"].forEach(t => $("msgWrap").addEventListener(t, (e) => {
+  if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
+  e.preventDefault(); $("msgWrap").classList.add("drag");
+}));
+["dragleave", "drop"].forEach(t => $("msgWrap").addEventListener(t, (e) => { if (t === "dragleave" && $("msgWrap").contains(e.relatedTarget)) return; $("msgWrap").classList.remove("drag"); }));
+$("msgWrap").addEventListener("drop", (e) => {
+  const f = e.dataTransfer?.files?.[0];
+  if (!f) return;
+  e.preventDefault();
+  if (useAttachmentFile(f)) toast(f.type.startsWith("image/") ? "Image added to the message" : "Document attached");
+});
+const removeAttachment = () => {
   if (attachment?.url) URL.revokeObjectURL(attachment.url);
   attachment = null; $("attFile").value = ""; $("attLink").value = ""; render();
 };
+$("attClear").onclick = removeAttachment;
 ["attLink", "attLinkKind"].forEach(id => $(id).addEventListener("input", () => {
   if ($("attLink").value.trim() && attachment) { if (attachment.url) URL.revokeObjectURL(attachment.url); attachment = null; $("attFile").value = ""; }
   render();
@@ -2253,11 +2305,22 @@ function renderAttachment() {
   const box = $("attPreview");
   box.classList.toggle("hidden", !a);
   $("copyImg").classList.toggle("hidden", !(a && a.source === "file" && a.kind === "image"));
-  if (!a) { $("attHint").textContent = ""; $("manualAttHint").textContent = ""; return; }
-  const thumb = a.source === "file" && a.kind === "image"
+  const mi = $("msgImg");
+  mi.classList.toggle("hidden", !a);
+  $("msgImgBtn").textContent = a && a.kind === "image" ? "🖼 Change image" : "🖼 Add image";
+  if (!a) { $("attHint").textContent = ""; $("manualAttHint").textContent = ""; box.classList.remove("big"); $("msgImgHint").textContent = "or paste (Ctrl+V) or drop an image into the message"; return; }
+  const imgFile = a.source === "file" && a.kind === "image";
+  const thumb = imgFile
     ? `<img src="${attachment.url}" alt="">`
     : `<div class="icon">${a.kind === "image" ? "🖼" : "📄"}</div>`;
-  box.innerHTML = `${thumb}<div class="meta"><b>${esc(a.name)}</b><br>${a.kind}${a.source === "file" ? " · " + fmtSize(attachment.file.size) : " · link"}</div>`;
+  // the phone preview shows a picture the way WhatsApp/Telegram do: full width above the text
+  box.classList.toggle("big", imgFile);
+  box.innerHTML = imgFile ? `<img src="${attachment.url}" alt="">` : `${thumb}<div class="meta"><b>${esc(a.name)}</b><br>${a.kind}${a.source === "file" ? " · " + fmtSize(attachment.file.size) : " · link"}</div>`;
+  mi.innerHTML = `${imgFile ? `<img src="${attachment.url}" alt="Image in the message">` : `<div class="icon" style="font-size:34px">${a.kind === "image" ? "🖼" : "📄"}</div>`}
+    <div class="meta"><b>${esc(a.name)}</b>${a.kind === "image" ? "Image" : "Document"}${a.source === "file" ? " · " + fmtSize(attachment.file.size) : " · link"}<br>Sent with your message below as its caption.</div>
+    <button type="button" class="x" id="msgImgX" title="Remove" aria-label="Remove the attachment">✕</button>`;
+  $("msgImgX").onclick = removeAttachment;
+  $("msgImgHint").textContent = mode === "api" ? "Caption: up to 1024 characters." : (a.kind === "image" && a.source === "file" ? "Opening chats can't carry files: after a chat opens, click Copy image and press Ctrl+V." : "");
 
   const isTpl = useTemplate();
   $("attHint").textContent = mode === "api" && isTg()
