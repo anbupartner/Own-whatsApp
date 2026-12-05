@@ -547,7 +547,12 @@
   #planBar { display: block; padding: 9px 16px; font-size: 13.5px; font-weight: 500; text-align: center;
     background: linear-gradient(90deg, var(--warn-soft), color-mix(in srgb, var(--warn-soft) 70%, var(--card))); color: var(--warn); border-bottom: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); }
   #planBar.last { background: linear-gradient(90deg, var(--err-soft), color-mix(in srgb, var(--err-soft) 70%, var(--card))); color: var(--err); border-bottom-color: color-mix(in srgb, var(--err) 25%, transparent); }
-  #accessModal form { max-width: 460px; }
+  #accessModal form, #renewModal form { max-width: 460px; }
+  #contactAdminBtn { width: 100%; margin-top: 10px; }
+  #contactAdminBtn:disabled { opacity: 1; color: var(--muted); background: var(--soft, transparent); box-shadow: none; cursor: default; }
+  #rnMsg { width: 100%; min-height: 96px; resize: vertical; }
+  .rn-count { text-align: right; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .renew-msg { margin: 6px 0 0; padding: 8px 10px; border-left: 3px solid var(--accent, #6d5ce7); background: color-mix(in srgb, var(--accent, #6d5ce7) 7%, transparent); border-radius: 6px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -578,6 +583,7 @@
       </div>
       <div class="st-failed" id="loginErr" style="min-height:20px;margin-top:6px;font-size:13px"></div>
       <button class="primary big" type="submit" style="width:100%" id="loginBtn">Log in</button>
+      <button type="button" class="big hidden" id="contactAdminBtn">📩 Contact admin</button>
     </div>
     <div id="forgotPanel" class="hidden">
       <h2 style="text-align:center;margin:6px 0 10px">Forgot your password?</h2>
@@ -919,6 +925,11 @@ This is a quick update from our team. Reply STOP if you don't want these message
         <p>People who can log in. New users and password resets get a one-time password they change at first login.</p>
       </div>
     </div>
+    <section class="card hidden" id="renewCard" style="margin-bottom:14px">
+      <h3 style="margin:0 0 4px;font-size:14px">📩 Plan renewal requests</h3>
+      <div class="hint" style="margin-top:0">Users whose plan ended asked you to renew it. <b>⏱ Renew</b> sets a new access period; the request then disappears.</div>
+      <div class="req-list" id="renewList"></div>
+    </section>
     <section class="card hidden" id="reqCard" style="margin-bottom:14px">
       <h3 style="margin:0 0 4px;font-size:14px">🔑 Password reset requests</h3>
       <div class="hint" style="margin-top:0">Before approving, ask the person for the <b>check code</b> shown on their screen. If it matches, the request is really theirs. After approval they set a new password themselves.</div>
@@ -1220,6 +1231,25 @@ This is a quick update from our team. Reply STOP if you don't want these message
 </div>
 
 <!-- Change a user's access period -->
+<div id="renewModal" class="login hidden">
+  <form id="renewForm" class="card" novalidate>
+    <div class="row" style="align-items:flex-start">
+      <div class="grow">
+        <h2 style="margin:0">📩 Contact your admin</h2>
+        <p class="hint" style="margin-top:4px">Ask your admin to renew the plan for <b id="rnUser"></b>. They'll see your request on their Users page.</p>
+      </div>
+      <button type="button" id="rnClose" aria-label="Close">✕</button>
+    </div>
+    <label for="rnMsg">Message <span class="hint" style="margin:0;font-weight:400">(optional)</span></label>
+    <textarea id="rnMsg" maxlength="500" placeholder="e.g. Please renew my plan for 30 more days."></textarea>
+    <div class="rn-count"><span id="rnCount">0</span>/500</div>
+    <div class="st-failed hidden" id="rnErr" style="margin-top:6px;font-size:13px"></div>
+    <div class="row" style="margin-top:14px;justify-content:flex-end">
+      <button type="button" id="rnCancel">Cancel</button>
+      <button type="submit" class="primary" id="rnSend">Send request</button>
+    </div>
+  </form>
+</div>
 <div id="accessModal" class="login hidden">
   <form id="accessForm" class="card" novalidate>
     <div class="row" style="align-items:flex-start">
@@ -1441,6 +1471,7 @@ function showLogin(msg) {
   $("login").classList.remove("hidden");
   showForgot(false);
   if (msg) $("loginErr").textContent = msg;
+  showContactAdmin(/expired/i.test(msg || ""));
   setTimeout(() => ($("loginUser").value ? $("loginPw") : $("loginUser")).focus(), 50);
 }
 function showForgot(on) {
@@ -1527,6 +1558,57 @@ $("fpSet").onclick = async () => {
 };
 try { $("loginUser").value = localStorage.getItem("wa_user") || ""; } catch {}
 
+// ---- Expired plan: ask the admin to renew (one request per day) ----
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function renewSentToday(username) {
+  try { const r = JSON.parse(localStorage.getItem("wa_renew") || "null"); return Boolean(r && r.u === username && r.day === localDay()); } catch { return false; }
+}
+function markRenewSent(username) { try { localStorage.setItem("wa_renew", JSON.stringify({ u: username, day: localDay() })); } catch {} }
+function showContactAdmin(on) {
+  const b = $("contactAdminBtn");
+  b.classList.toggle("hidden", !on);
+  if (!on) return;
+  const sent = renewSentToday($("loginUser").value.trim().toLowerCase());
+  b.disabled = sent;
+  b.textContent = sent ? "✓ Request sent today · you can send again tomorrow" : "📩 Contact admin";
+}
+// a new day, or another username: re-check the button
+$("loginUser").addEventListener("input", () => { if (!$("contactAdminBtn").classList.contains("hidden")) showContactAdmin(true); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("contactAdminBtn").classList.contains("hidden")) showContactAdmin(true); });
+const closeRenew = () => $("renewModal").classList.add("hidden");
+$("contactAdminBtn").onclick = () => {
+  const username = $("loginUser").value.trim().toLowerCase();
+  if (!username) { $("loginErr").textContent = "Enter your username first"; $("loginUser").focus(); return; }
+  if (!$("loginPw").value) { $("loginErr").textContent = "Enter your password first, so your admin knows the request is really from you."; $("loginPw").focus(); return; }
+  $("rnUser").textContent = username;
+  $("rnErr").classList.add("hidden");
+  $("rnCount").textContent = $("rnMsg").value.length;
+  $("renewModal").classList.remove("hidden");
+  setTimeout(() => $("rnMsg").focus(), 50);
+};
+$("rnMsg").addEventListener("input", () => { $("rnCount").textContent = $("rnMsg").value.length; });
+$("rnClose").onclick = closeRenew; $("rnCancel").onclick = closeRenew;
+$("renewModal").addEventListener("click", (e) => { if (e.target.id === "renewModal") closeRenew(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("renewModal").classList.contains("hidden")) closeRenew(); });
+$("renewForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const username = $("loginUser").value.trim().toLowerCase();
+  const err = (t) => { $("rnErr").textContent = t; $("rnErr").classList.remove("hidden"); };
+  $("rnSend").disabled = true; $("rnSend").textContent = "Sending…";
+  try {
+    let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+    const r = await post("/api/renew/request", { username, password: $("loginPw").value, message: $("rnMsg").value, tz }).catch(() => ({ ok: false, error: "Couldn't reach the server. Check your internet and try again." }));
+    if (!r.ok && !r.sentToday) return err(r.error);
+    markRenewSent(username);
+    $("rnMsg").value = "";
+    closeRenew();
+    showContactAdmin(true);
+    toast(r.ok ? "Request sent. Your admin will see it on their Users page." : r.error);
+  } finally {
+    $("rnSend").disabled = false; $("rnSend").textContent = "Send request";
+  }
+});
+
 // Show / hide password buttons
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".pw-eye"); if (!b) return;
@@ -1544,13 +1626,14 @@ $("loginForm").addEventListener("submit", async (e) => {
     return;
   }
   $("loginErr").textContent = "";
+  showContactAdmin(false);
   if (!$("loginUser").value.trim()) { $("loginErr").textContent = "Enter your username"; $("loginUser").focus(); return; }
   if (!$("loginPw").value) { $("loginErr").textContent = "Enter your password"; $("loginPw").focus(); return; }
   $("loginBtn").disabled = true; $("loginBtn").textContent = "Logging in…";
   try {
     const username = $("loginUser").value.trim().toLowerCase();
     const r = await (await rawFetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: $("loginPw").value }) })).json();
-    if (!r.ok) { $("loginErr").textContent = r.error; $("loginPw").select(); return; }
+    if (!r.ok) { $("loginErr").textContent = r.error; showContactAdmin(Boolean(r.expired)); if (!r.expired) $("loginPw").select(); return; }
     try { localStorage.setItem("wa_user", username); } catch {}
     $("loginPw").value = "";
     $("login").classList.add("hidden");
@@ -2633,6 +2716,7 @@ $("accessForm").addEventListener("submit", async (e) => {
   $("acSave").disabled = false;
   if (!r.ok) return err(r.error);
   renderUsers(r.users);
+  renderRenewals(r.renewals);
   closeAccess();
   toast(exp.value ? `${who} can log in until ${fmtDay(exp.value)} (${exp.days} day${exp.days === 1 ? "" : "s"})` : `${who} has no end date now`);
 });
@@ -2654,10 +2738,46 @@ async function loadUsers() {
 }
 
 // ---- Password reset requests (admins) ----
+let pendingResets = 0, pendingRenewals = 0;
+function updateReqBadge() {
+  const n = pendingResets + pendingRenewals;
+  $("reqBadge").textContent = n;
+  $("reqBadge").classList.toggle("hidden", !n);
+  $("reqBadge").title = [pendingRenewals && `${pendingRenewals} plan renewal request${pendingRenewals === 1 ? "" : "s"}`, pendingResets && `${pendingResets} password reset request${pendingResets === 1 ? "" : "s"}`].filter(Boolean).join(", ") + " waiting";
+}
+function renderRenewals(list) {
+  if (!Array.isArray(list)) return;
+  pendingRenewals = list.length;
+  updateReqBadge();
+  $("renewCard").classList.toggle("hidden", !list.length);
+  $("renewList").innerHTML = list.map(r => `
+    <div class="req">
+      <div class="who" style="flex:1 1 220px"><b>${esc(r.name)}</b> <span class="hint" style="margin:0">${esc(r.username)}</span><br>
+        <span class="hint" style="margin:0">asked ${ago(r.createdAt)} · ${r.expired ? `plan ended ${r.expiresAt ? fmtDay(r.expiresAt) : ""}` : r.expiresAt ? `plan until ${fmtDay(r.expiresAt)}` : "no limit now"}</span>
+        ${r.message ? `<div class="renew-msg">${esc(r.message)}</div>` : `<div class="hint" style="margin:4px 0 0">No message.</div>`}</div>
+      <div class="row">
+        <button class="primary" data-rnact="renew" data-u="${esc(r.username)}">⏱ Renew</button>
+        <button data-rnact="dismiss-renew" data-u="${esc(r.username)}">Dismiss</button>
+      </div>
+    </div>`).join("");
+}
+$("renewList").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-rnact]"); if (!b) return;
+  const u = b.dataset.u;
+  if (b.dataset.rnact === "renew") {
+    if (!usersCache.find(x => x.username === u)) { const r = await api("/api/users"); if (r.ok) renderUsers(r.users); }
+    return openAccess(u);
+  }
+  if (!confirm(`Dismiss the renewal request from ${u}? Their plan stays as it is.`)) return;
+  const r = await api(`/api/users/${encodeURIComponent(u)}/dismiss-renew`, { method: "POST" });
+  if (!r.ok) return alert(r.error);
+  renderRenewals(r.renewals);
+  toast(`Dismissed the request from ${u}`);
+});
 function renderRequests(list) {
   const pending = list.filter(r => r.status === "pending").length;
-  $("reqBadge").textContent = pending;
-  $("reqBadge").classList.toggle("hidden", !pending);
+  pendingResets = pending;
+  updateReqBadge();
   $("reqCard").classList.toggle("hidden", !list.length);
   $("reqList").innerHTML = list.map(r => `
     <div class="req">
@@ -2677,7 +2797,7 @@ async function loadRequests() {
   if (!$("pwModal").classList.contains("hidden")) return;
   try {
     const r = await (await rawFetch("/api/users/requests")).json();
-    if (r.ok) renderRequests(r.requests);
+    if (r.ok) { renderRequests(r.requests); renderRenewals(r.renewals); }
   } catch { /* offline */ }
 }
 $("reqList").addEventListener("click", async (e) => {
@@ -2689,6 +2809,7 @@ $("reqList").addEventListener("click", async (e) => {
   const r = await api(`/api/users/${encodeURIComponent(u)}/${b.dataset.ract}`, { method: "POST" });
   if (!r.ok) return alert(r.error);
   renderRequests(r.requests);
+  renderRenewals(r.renewals);
   toast(approve ? `Approved. ${u} can now set a new password.` : `Declined the request from ${u}`);
 });
 // admins: check for new requests every 20 seconds (badge on the Users tab)
