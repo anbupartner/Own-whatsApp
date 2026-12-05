@@ -1323,10 +1323,31 @@ $("pwForm").addEventListener("submit", async (e) => {
   if (pwForced) { await loadConfig(); pollServer(); }
 });
 
+// ---------- New version check ----------
+// A tab left open keeps running the old page after an update; offer a reload instead
+let bootVersion;
+async function checkNewVersion() {
+  if (document.hidden || !bootVersion || $("newVersionBar")) return;
+  try {
+    const v = (await (await rawFetch("/api/config")).json()).version;
+    if (!v || v === bootVersion) return;
+    const bar = document.createElement("div");
+    bar.id = "newVersionBar";
+    bar.setAttribute("role", "status");
+    bar.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#1f2937;color:#fff;padding:10px 14px;border-radius:12px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:calc(100vw - 32px)";
+    bar.innerHTML = '<span>✨ A new version of the app is ready.</span><button type="button" class="primary small">Reload</button>';
+    bar.querySelector("button").onclick = () => location.reload();
+    document.body.appendChild(bar);
+  } catch {}
+}
+setInterval(checkNewVersion, 60000);
+document.addEventListener("visibilitychange", checkNewVersion);
+
 async function loadConfig() {
   try {
     cfg = await (await rawFetch("/api/config")).json();
   } catch { $("apiBadge").textContent = "Server not reachable"; return; }
+  if (bootVersion === undefined) bootVersion = cfg.version || null;
   updateBadge();
   // account menu and admin-only Users tab
   const me = cfg.user;
