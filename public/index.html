@@ -548,6 +548,24 @@
     background: linear-gradient(90deg, var(--warn-soft), color-mix(in srgb, var(--warn-soft) 70%, var(--card))); color: var(--warn); border-bottom: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); }
   #planBar.last { background: linear-gradient(90deg, var(--err-soft), color-mix(in srgb, var(--err-soft) 70%, var(--card))); color: var(--err); border-bottom-color: color-mix(in srgb, var(--err) 25%, transparent); }
   #accessModal form, #renewModal form { max-width: 460px; }
+  /* Users table: wraps instead of scrolling sideways */
+  #usersTableWrap { overflow: visible; }
+  #usersTable { table-layout: auto; }
+  #usersTable td { white-space: normal; vertical-align: middle; }
+  #usersTable td.u-who { min-width: 180px; word-break: break-word; }
+  #usersTable td.u-when { font-size: 12.5px; line-height: 1.55; color: var(--text); white-space: nowrap; }
+  #usersTable td.u-when span { color: var(--muted); }
+  #usersTable .u-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 250px; margin-left: auto; }
+  #usersTable .u-actions button { padding: 6px 10px; font-size: 12.5px; border-radius: 9px; }
+  @media (max-width: 760px) {
+    #usersTable thead { display: none; }
+    #usersTable, #usersTable tbody, #usersTable tr, #usersTable td { display: block; width: 100%; }
+    #usersTable tr { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+    #usersTable td { border: 0; padding: 3px 0; }
+    #usersTable td.u-role { display: inline-block; width: auto; margin-right: 8px; }
+    #usersTable td.u-access { display: inline-block; width: auto; }
+    #usersTable .u-actions { justify-content: flex-start; max-width: none; margin: 6px 0 0; }
+  }
   #profileModal form { max-width: 480px; }
   #profileModal .pf-phone { display: flex; gap: 8px; }
   #profileModal .pf-phone select { flex: 0 0 auto; width: 150px; }
@@ -1014,10 +1032,10 @@ This is a quick update from our team. Reply STOP if you don't want these message
       <div class="temp hidden" id="tempBox"></div>
     </section>
     <section class="card" style="margin-top:14px">
-      <div class="table-wrap" style="margin-top:0;max-height:none">
-        <table>
-          <thead><tr><th>User</th><th>Role</th><th>Access</th><th>Last login</th><th>Added</th><th></th></tr></thead>
-          <tbody id="usersBody"><tr><td colspan="6" class="hint">Loading…</td></tr></tbody>
+      <div class="table-wrap" id="usersTableWrap" style="margin-top:0;max-height:none">
+        <table id="usersTable">
+          <thead><tr><th>User</th><th>Role</th><th>Access</th><th>Activity</th><th></th></tr></thead>
+          <tbody id="usersBody"><tr><td colspan="5" class="hint">Loading…</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -2759,18 +2777,17 @@ function renderUsers(list) {
   const me = cfg.user?.username;
   $("usersBody").innerHTML = list.map(u => `
     <tr>
-      <td><b>${esc(u.name)}</b><span class="you">${u.username === me ? "(you)" : ""}</span><br><span class="hint" style="margin:0">${esc(u.username)}${u.mustChange ? " · must set a new password" : ""}</span>${contactCell(u)}</td>
-      <td><span class="role ${u.role}">${u.role === "admin" ? "Admin" : "User"}</span></td>
-      <td>${accessCell(u)}</td>
-      <td>${ago(u.lastLoginAt)}</td>
-      <td>${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : ""}${u.createdBy && u.createdBy !== "setup" ? ` <span class="hint" style="margin:0">by ${esc(u.createdBy)}</span>` : ""}</td>
-      <td><div class="row" style="flex-wrap:nowrap">
+      <td class="u-who"><b>${esc(u.name)}</b><span class="you">${u.username === me ? "(you)" : ""}</span><br><span class="hint" style="margin:0">${esc(u.username)}${u.mustChange ? " · must set a new password" : ""}</span>${contactCell(u)}</td>
+      <td class="u-role"><span class="role ${u.role}">${u.role === "admin" ? "Admin" : "User"}</span></td>
+      <td class="u-access">${accessCell(u)}</td>
+      <td class="u-when"><span>Last login</span> ${ago(u.lastLoginAt)}<br><span>Added</span> ${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}${u.createdBy && u.createdBy !== "setup" ? ` <span>by ${esc(u.createdBy)}</span>` : ""}</td>
+      <td><div class="u-actions">
         ${u.role === "admin" ? "" : `<button data-uact="access" data-u="${esc(u.username)}">⏱ Access</button>`}
         <button data-uact="reset" data-u="${esc(u.username)}">Reset password</button>
         <button data-uact="role" data-u="${esc(u.username)}" data-role="${u.role === "admin" ? "user" : "admin"}">${u.role === "admin" ? "Make user" : "Make admin"}</button>
         <button data-uact="delete" data-u="${esc(u.username)}" class="danger" ${u.username === me ? "disabled" : ""}>Delete</button>
       </div></td>
-    </tr>`).join("") || `<tr><td colspan="6" class="hint">No users yet.</td></tr>`;
+    </tr>`).join("") || `<tr><td colspan="5" class="hint">No users yet.</td></tr>`;
   usersCache = list;
 }
 // ---- Access periods ----
@@ -2879,7 +2896,7 @@ function showPlanBar(me) {
 
 async function loadUsers() {
   const r = await api("/api/users");
-  if (r.ok) renderUsers(r.users); else $("usersBody").innerHTML = `<tr><td colspan="6" class="st-failed">${esc(r.error)}</td></tr>`;
+  if (r.ok) renderUsers(r.users); else $("usersBody").innerHTML = `<tr><td colspan="5" class="st-failed">${esc(r.error)}</td></tr>`;
   loadRequests();
 }
 
