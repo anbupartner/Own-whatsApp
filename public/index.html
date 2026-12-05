@@ -602,8 +602,13 @@ This is a quick update from our team. Reply STOP if you don't want these message
             <option value="web" selected>Open in WhatsApp Web</option>
             <option value="wa">Open in WhatsApp app</option>
           </select>
+          <select id="tgLinkType" class="hidden" style="width:auto">
+            <option value="web" selected>Open in Telegram Web</option>
+            <option value="app">Open in Telegram app</option>
+          </select>
         </div>
         <div class="hint" id="webHint">Each chat opens in a new tab and takes a few seconds to load. Other WhatsApp Web tabs will say it's open in another window; that's fine.</div>
+        <div class="hint hidden" id="tgWebHint">Chats open in Telegram Web in a new tab. Log in once at <a href="https://web.telegram.org/k/" target="_blank" rel="noopener">web.telegram.org</a> in this browser. If the Telegram app is installed on this computer, you can choose <b>Open in Telegram app</b> instead.</div>
         <div class="hint" id="manualAttHint"></div>
       </div>
 
@@ -1406,6 +1411,10 @@ function plainListToCsv(text) {
   let rows;
   if (items.every(isPhone)) rows = items.map(t => ["", "", t]);
   else if (isTg() && items.every(userOf)) rows = items.map(t => { const u = userOf(t); return [u, u, ""]; });
+  // Telegram: usernames and numbers mixed. Words like "Ravi" or "Chennai" (a header-less CSV row)
+  // don't count: a username here needs @, t.me/, a digit or _, or to be all lower case.
+  else if (isTg() && items.some(isPhone) && items.every(t => isPhone(t) || (userOf(t) && (/^@|t\.me\/|[\d_]/i.test(t) || t === t.toLowerCase()))))
+    rows = items.map(t => { if (isPhone(t)) return ["", "", t]; const u = userOf(t); return [u, u, ""]; });
   else return null;
   const q = (v) => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
   return ["name,username,phone", ...rows.map(r => r.map(q).join(","))].join("\n");
@@ -1795,9 +1804,17 @@ function chatUrl(c) {
   if (isTg()) {
     // Telegram links can't carry the text: it's copied when the chat opens
     const u = c.tg && c.tg.startsWith("@") ? c.tg.slice(1) : String(c.data?.username || "").replace(/^@/, "");
+    const m = /^u:(\d+):/.exec(c.tg || "");
+    if ($("tgLinkType").value === "web") {
+      // Telegram Web opens the chat in the browser, no app needed (t.me's "Send message" button needs the app)
+      const W = "https://web.telegram.org/k/#";
+      if (u) return W + "@" + u;
+      if (m) return W + m[1];
+      if (c.phone) return W + "?tgaddr=" + encodeURIComponent("tg://resolve?phone=" + c.phone);
+      return "#";
+    }
     if (u) return `https://t.me/${u}`;
     if (c.phone) return `https://t.me/+${c.phone}`;
-    const m = /^u:(\d+):/.exec(c.tg || "");
     return m ? `tg://user?id=${m[1]}` : "#";
   }
   const text = encodeURIComponent(manualText(c));
@@ -1844,6 +1861,12 @@ $("linkType").addEventListener("change", () => {
   render();
 });
 updateLinkHint();
+try { const saved = localStorage.getItem("tg_linkType"); if (saved === "web" || saved === "app") $("tgLinkType").value = saved; } catch {}
+$("tgLinkType").addEventListener("change", () => {
+  try { localStorage.setItem("tg_linkType", $("tgLinkType").value); } catch {}
+  $("tgWebHint").classList.toggle("hidden", !isTg() || $("tgLinkType").value !== "web");
+  render();
+});
 $("openNext").addEventListener("click", (e) => {
   const i = nextPending();
   if (i < 0) { e.preventDefault(); if (!contacts.length) alert("Load contacts first."); return; }
@@ -2816,6 +2839,8 @@ function applyChannelUi() {
     ? "<li>Click <b>&nbsp;Open next chat</b> (the message is copied)</li><li>Press <b>&nbsp;Ctrl+V</b>, then <b>&nbsp;Enter</b> in Telegram</li><li>Come back here and repeat</li>"
     : "<li>Click <b>&nbsp;Open next chat</b></li><li>Press <b>&nbsp;Send</b> in WhatsApp</li><li>Close that tab (Ctrl+W) and repeat</li>";
   $("linkType").classList.toggle("hidden", isTg());
+  $("tgLinkType").classList.toggle("hidden", !isTg());
+  $("tgWebHint").classList.toggle("hidden", !isTg() || $("tgLinkType").value !== "web");
   $("webHint").classList.toggle("hidden", isTg() || $("linkType").value !== "web");
   $("pvBubble").closest(".phone").classList.toggle("tg", isTg());
   // Each messenger has its own contact format: WhatsApp needs numbers, Telegram uses usernames
