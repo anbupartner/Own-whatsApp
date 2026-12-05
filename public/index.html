@@ -1808,7 +1808,8 @@ function chatUrl(c) {
     if ($("tgLinkType").value === "web") {
       // Telegram Web opens the chat in the browser, no app needed (t.me's "Send message" button needs the app)
       const W = "https://web.telegram.org/k/#";
-      if (u) return W + "@" + u;
+      // "#@name" only works once Telegram Web is already open; tgaddr also works in a fresh tab
+      if (u) return W + "?tgaddr=" + encodeURIComponent("tg://resolve?domain=" + u);
       if (m) return W + m[1];
       if (c.phone) return W + "?tgaddr=" + encodeURIComponent("tg://resolve?phone=" + c.phone);
       return "#";
