@@ -2366,7 +2366,7 @@ async function getCollage() {
   const p = (async () => {
     const imgs = await Promise.all(msgImages.map(x => loadImg(x.url)));
     const rows = COLLAGE_ROWS[imgs.length] || [imgs.length];
-    const W = 1600, gap = 8;
+    const W = 1600, gap = 28; // white space between pictures
     const heights = rows.map(k => { const cw = (W - gap * (k - 1)) / k; return Math.round(k === 1 ? W * 0.56 : k === 2 ? cw * 0.85 : cw); });
     const H = heights.reduce((a, b) => a + b, 0) + gap * (rows.length - 1);
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
