@@ -2881,21 +2881,29 @@ function applyChannelUi() {
   updateBadge();
   updateModeUi();
 }
+// WhatsApp and Telegram each keep their own contacts (box, loaded list and send progress):
+// switching puts this messenger's aside and brings back the other's, or an empty box
+const channelBoxes = {};
 function setChannel(ch, quiet) {
   if (ch === channel) { applyChannelUi(); return; }
+  if (running) { alert("Stop sending first, then switch messenger."); return; }
+  channelBoxes[channel] = {
+    csv: $("csvText").value, contacts, headers, loadedListName, lastLoadedCsv,
+    info: $("contactInfo").textContent,
+  };
+  const b = quiet ? null : channelBoxes[ch]; // quiet: a campaign is about to fill the box itself
+  $("csvText").value = b ? b.csv : "";
+  contacts = b ? b.contacts : [];
+  headers = b ? b.headers : [];
+  lastLoadedCsv = b ? b.lastLoadedCsv : null;
   channel = ch;
   try { localStorage.setItem("ng_channel", ch); } catch {}
   applyChannelUi();
   setLists(); // the saved-lists count is per messenger
-  loadedListName = "";
-  // re-read the contacts for this messenger (Telegram also accepts usernames)
-  if ($("csvText").value.trim() && !quiet) {
-    // e.g. Telegram chats picked, then switched to WhatsApp: say why none are usable
-    if (!loadContacts() && contacts.length === 0 && /contacts loaded/.test($("contactInfo").textContent))
-      $("contactInfo").textContent = isTg()
-        ? "None of these contacts has a Telegram username or a phone number. Paste usernames, or pick from your Telegram chats."
-        : "None of these contacts has a phone number, so WhatsApp can't use them (Telegram chats and usernames only work on Telegram). Paste numbers or pick a saved WhatsApp list.";
-  } else render();
+  loadedListName = b ? b.loadedListName : "";
+  $("contactInfo").textContent = b ? b.info : "No contacts loaded.";
+  $("listSaveBtn").classList.toggle("hidden", !contacts.length);
+  renderChips(); render();
 }
 $("channelSeg").addEventListener("click", (e) => { const ch = e.target.closest("[data-ch]")?.dataset.ch; if (ch) setChannel(ch); });
 
