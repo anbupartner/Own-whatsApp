@@ -1731,7 +1731,9 @@ let pfCodeTouched = false;
 // "+919840012345" → { country, number } (prefers the profile's country when its code matches)
 function splitPhone(phone, country) {
   const digits = String(phone || "").replace(/\D/g, "");
-  if (!digits) return { country: country && DIAL[country] ? country : "India", number: "" };
+  const home = country && DIAL[country] ? country : "India";
+  if (!digits) return { country: home, number: "" };
+  if (!String(phone).trim().startsWith("+")) return { country: home, number: digits };
   if (country && DIAL[country] && digits.startsWith(DIAL[country])) return { country, number: digits.slice(DIAL[country].length) };
   let best = null;
   for (const [c, d] of Object.entries(DIAL)) if (digits.startsWith(d) && (!best || d.length > DIAL[best].length)) best = c;
@@ -1755,7 +1757,7 @@ function showProfileForm(forced) {
     : "Update your details. All fields are required.";
   $("pfCancel").classList.toggle("hidden", forced);
   $("pfSave").textContent = forced ? "Save and continue" : "Save changes";
-  $("pfName").value = me.name && me.name !== me.username ? me.name : "";
+  $("pfName").value = me.name && (!forced || me.name.toLowerCase() !== String(me.username).toLowerCase()) ? me.name : "";
   const sp = splitPhone(p.phone, p.country || "India");
   $("pfCode").value = sp.country; $("pfPhone").value = sp.number;
   pfCodeTouched = Boolean(p.phone) && sp.country !== (p.country || "India");
