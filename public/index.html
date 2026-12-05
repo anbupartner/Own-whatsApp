@@ -608,7 +608,7 @@ This is a quick update from our team. Reply STOP if you don't want these message
           </select>
         </div>
         <div class="hint" id="webHint">Each chat opens in a new tab and takes a few seconds to load. Other WhatsApp Web tabs will say it's open in another window; that's fine.</div>
-        <div class="hint hidden" id="tgWebHint">Chats open in Telegram Web in a new tab. Log in once at <a href="https://web.telegram.org/k/" target="_blank" rel="noopener">web.telegram.org</a> in this browser. If the Telegram app is installed on this computer, you can choose <b>Open in Telegram app</b> instead.</div>
+        <div class="hint hidden" id="tgWebHint">Chats open in Telegram Web in a new tab, with the message typed in. Log in once at <a href="https://web.telegram.org/a/" target="_blank" rel="noopener">web.telegram.org</a> in this browser. If the Telegram app is installed on this computer, you can choose <b>Open in Telegram app</b> instead.</div>
         <div class="hint" id="manualAttHint"></div>
       </div>
 
@@ -1826,16 +1826,19 @@ function chatUrl(c) {
     // Telegram links can't carry the text: it's copied when the chat opens
     const u = c.tg && c.tg.startsWith("@") ? c.tg.slice(1) : String(c.data?.username || "").replace(/^@/, "");
     const m = /^u:(\d+):/.exec(c.tg || "");
+    // Username and phone links carry the message: it's already typed in the chat's box.
+    // Chats known only by ID can't: their message is copied, to paste with Ctrl+V.
+    const t = "&text=" + encodeURIComponent(manualText(c));
     if ($("tgLinkType").value === "web") {
-      // Telegram Web opens the chat in the browser, no app needed (t.me's "Send message" button needs the app)
-      const W = "https://web.telegram.org/k/#";
-      // "#@name" only works once Telegram Web is already open; tgaddr also works in a fresh tab
-      if (u) return W + "?tgaddr=" + encodeURIComponent("tg://resolve?domain=" + u);
-      if (m) return W + m[1];
-      if (c.phone) return W + "?tgaddr=" + encodeURIComponent("tg://resolve?phone=" + c.phone);
+      // Telegram Web (version A: it fills in the text; version K ignores it) opens the chat in
+      // the browser, no app needed (t.me's "Send message" button needs the app)
+      const W = "https://web.telegram.org/a/#";
+      if (u) return W + "?tgaddr=" + encodeURIComponent("tg://resolve?domain=" + u + t);
+      if (m) return W + m[1]; // a picked chat: its ID always opens it, a phone lookup may not
+      if (c.phone) return W + "?tgaddr=" + encodeURIComponent("tg://resolve?phone=" + c.phone + t);
       return "#";
     }
-    if (u) return `https://t.me/${u}`;
+    if (u) return `https://t.me/${u}?text=${encodeURIComponent(manualText(c))}`;
     if (c.phone) return `https://t.me/+${c.phone}`;
     return m ? `tg://user?id=${m[1]}` : "#";
   }
@@ -1865,7 +1868,9 @@ function updateOpenNext() {
 function markOpened(i) {
   // Telegram: put this contact's message on the clipboard (still inside the click, so the browser allows it)
   if (isTg() && contacts[i]) {
-    navigator.clipboard?.writeText(manualText(contacts[i])).then(() => toast("Message copied: press Ctrl+V in the chat, then Enter")).catch(() => {});
+    // The link already types the message in, except for chats known only by ID: then paste it
+    const typed = /tgaddr=|[?&]text=/.test(chatUrl(contacts[i]));
+    navigator.clipboard?.writeText(manualText(contacts[i])).then(() => toast(typed ? "The message is typed in the chat: press Enter to send" : "Message copied: press Ctrl+V in the chat, then Enter")).catch(() => {});
   }
   setTimeout(() => {
     const c = contacts[i]; if (!c) return;
@@ -2858,7 +2863,7 @@ function applyChannelUi() {
   tabs.querySelector('[data-mode="manual"] span').textContent = isTg() ? "Opens each Telegram chat and copies the message; you paste and send." : "Opens each chat; you press Send. Free, no setup.";
   tabs.querySelector('[data-mode="api"] span').textContent = isTg() ? "Sends by itself from your connected Telegram account." : "Sends by itself through the WhatsApp Cloud API.";
   $("manualGuide").innerHTML = isTg()
-    ? "<li>Click <b>&nbsp;Open next chat</b> (the message is copied)</li><li>Press <b>&nbsp;Ctrl+V</b>, then <b>&nbsp;Enter</b> in Telegram</li><li>Come back here and repeat</li>"
+    ? "<li>Click <b>&nbsp;Open next chat</b>: the message is already typed in the chat</li><li>Press <b>&nbsp;Enter</b> in Telegram (if the box is empty, press <b>&nbsp;Ctrl+V</b> first)</li><li>Come back here and repeat</li>"
     : "<li>Click <b>&nbsp;Open next chat</b></li><li>Press <b>&nbsp;Send</b> in WhatsApp</li><li>Close that tab (Ctrl+W) and repeat</li>";
   $("linkType").classList.toggle("hidden", isTg());
   $("tgLinkType").classList.toggle("hidden", !isTg());
