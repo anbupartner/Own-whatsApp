@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
 <style>
   :root {
     --bg: #f4f5fa; --card: #ffffff; --card-2: #f7f8fc; --text: #14213D; --muted: #5b6478; --line: #e3e6ef;
@@ -335,6 +335,214 @@
   .login form { width: 100%; max-width: 360px; margin: auto; flex: none; }
   .login .brand { justify-content: center; margin-bottom: 8px; }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
+
+  /* =====================================================================
+     Premium theme: a layer over the base styles above (same classes and IDs)
+     ===================================================================== */
+  :root {
+    --bg: #f5f6fb; --card: #ffffff; --card-2: #f8f9fd; --text: #0f172a; --muted: #5d6680; --line: #e6e8f2; --line-2: #eef0f7;
+    --accent: #5b54d6; --accent-strong: #4840c4; --accent-2: #7c6cf2; --accent-soft: #efeeff; --ring: rgba(91, 84, 214, .22);
+    --wa: #25d366; --wa-deep: #128c4f; --tg: #229ed9; --tg-deep: #1a7fb5;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, .05);
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -6px rgba(15, 23, 42, .08);
+    --shadow-lg: 0 2px 6px rgba(15, 23, 42, .06), 0 24px 60px -12px rgba(15, 23, 42, .22);
+    --radius: 18px;
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --display: "Poppins", var(--font);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #090d18; --card: #111726; --card-2: #161d2f; --text: #e8ecf5; --muted: #98a2bb; --line: #222b40; --line-2: #1b2336;
+      --accent: #7f78f0; --accent-strong: #a19bf7; --accent-2: #9b8cff; --accent-soft: #221f45; --ring: rgba(127, 120, 240, .35);
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, .4);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px -8px rgba(0, 0, 0, .55);
+      --shadow-lg: 0 2px 6px rgba(0, 0, 0, .4), 0 28px 70px -12px rgba(0, 0, 0, .7);
+    }
+  }
+  body {
+    font-family: var(--font); font-size: 14px; letter-spacing: -.003em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+    background:
+      radial-gradient(1100px 520px at 8% -10%, rgba(124, 108, 242, .13), transparent 60%),
+      radial-gradient(900px 480px at 100% 0%, rgba(37, 211, 102, .07), transparent 55%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  ::selection { background: var(--ring); }
+  h2, h3.sec, .page-head h2, .tile .val, .wordmark { font-family: var(--display); letter-spacing: -.01em; }
+  h2 { font-size: 17px; }
+  a { color: var(--accent-strong); }
+
+  /* ---------- Header: glass bar ---------- */
+  header {
+    background: color-mix(in srgb, var(--card) 78%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  }
+  .bar { padding: 12px 20px; gap: 18px; }
+  .brand img { width: 34px; height: 34px; filter: drop-shadow(0 4px 10px rgba(91, 84, 214, .25)); }
+  .wordmark { font-size: 20px; }
+  nav.views { background: color-mix(in srgb, var(--text) 5%, transparent); padding: 4px; gap: 2px; }
+  nav.views button { padding: 7px 16px; font-size: 13.5px; transition: color .15s, background .15s, box-shadow .15s; }
+  nav.views button:hover { color: var(--text); border-color: transparent; }
+  nav.views button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, .08), 0 2px 8px rgba(15, 23, 42, .06); }
+  .badge { font-weight: 600; padding: 5px 11px; border: 1px solid color-mix(in srgb, var(--ok) 22%, transparent); }
+  .badge.off { border-color: color-mix(in srgb, var(--warn) 25%, transparent); }
+  .usermenu > summary { background: var(--card); box-shadow: var(--shadow-xs); transition: box-shadow .15s, border-color .15s; }
+  .usermenu > summary:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+  .avatar { background: linear-gradient(135deg, var(--accent-2), var(--accent-strong)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+  .usermenu .menu { border-radius: 14px; box-shadow: var(--shadow-lg); padding: 6px; animation: pop .14s ease-out; }
+  .usermenu .menu button { border-radius: 9px; padding: 9px 10px; }
+
+  /* ---------- Layout and cards ---------- */
+  main { padding: 26px 20px 64px; }
+  .layout { gap: 18px; }
+  .card, .srv { border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card { padding: 22px; }
+  .step-head { margin-bottom: 16px; gap: 12px; }
+  .step-num {
+    width: 30px; height: 30px; font-size: 13px;
+    background: linear-gradient(135deg, var(--accent-2), var(--accent-strong)); box-shadow: 0 4px 12px -2px var(--ring);
+  }
+  .step-num.done { background: var(--ok-soft); color: var(--ok); box-shadow: none; }
+  .step-head .sub { background: var(--card-2); border: 1px solid var(--line-2); padding: 3px 10px; border-radius: 99px; }
+  .step-head .sub:empty { display: none; }
+
+  /* ---------- Messenger switch ---------- */
+  .channel-bar { gap: 12px; }
+  .channel-bar .lbl { text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  .channel-bar .chseg { padding: 4px; box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--line) 85%, transparent); }
+  .channel-bar .chseg button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px 8px 12px; font-size: 14px; color: var(--muted); transition: background .2s, color .2s, box-shadow .2s; }
+  .channel-bar .chseg button:hover { color: var(--text); border-color: transparent; }
+  .channel-bar .chseg button .ch-ic { width: 22px; height: 22px; flex: none; }
+  .channel-bar .chseg button[data-ch="whatsapp"].active { background: linear-gradient(135deg, #2fdc72, var(--wa-deep)); color: #fff; box-shadow: 0 6px 16px -6px rgba(18, 140, 79, .6); }
+  .channel-bar .chseg button[data-ch="telegram"].active { background: linear-gradient(135deg, #37aee2, var(--tg-deep)); color: #fff; box-shadow: 0 6px 16px -6px rgba(26, 127, 181, .6); }
+  .ch-tag { padding: 3px 9px; }
+  @media (prefers-color-scheme: dark) { .ch-tag { background: #12301f; color: #5ee08f; } .ch-tag.tg { background: #10283a; color: #6cc4f0; } }
+
+  /* ---------- Form controls ---------- */
+  label { font-size: 12.5px; color: color-mix(in srgb, var(--text) 70%, var(--muted)); }
+  input, textarea, select {
+    background: var(--card); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px;
+    box-shadow: var(--shadow-xs); transition: border-color .15s, box-shadow .15s, background .15s;
+  }
+  input:hover, textarea:hover, select:hover { border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--ring); }
+  input[type="checkbox"], input[type="radio"] { width: auto; box-shadow: none; accent-color: var(--accent); }
+  textarea { line-height: 1.55; }
+  select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a93ab' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; }
+
+  /* ---------- Buttons ---------- */
+  button, a.btn { border-radius: 11px; font-weight: 600; font-size: 13.5px; padding: 9px 15px; box-shadow: var(--shadow-xs);
+    transition: transform .12s ease, box-shadow .15s, background .15s, border-color .15s, color .15s; }
+  button:hover, a.btn:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: var(--card-2); }
+  button:active, a.btn:active { transform: translateY(1px); }
+  button:focus-visible, a.btn:focus-visible, summary:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--ring); }
+  button.primary, a.btn.primary {
+    background: linear-gradient(180deg, var(--accent-2), var(--accent)); border-color: transparent;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 6px 16px -6px var(--ring), 0 2px 4px rgba(15, 23, 42, .08);
+  }
+  button.primary:hover, a.btn.primary:hover { background: linear-gradient(180deg, var(--accent), var(--accent-strong)); border-color: transparent;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 10px 22px -8px var(--ring), 0 2px 4px rgba(15, 23, 42, .1); transform: translateY(-1px); }
+  button.big, a.btn.big { padding: 13px 22px; font-size: 15px; border-radius: 13px; }
+  button.danger { color: var(--err); }
+  button.danger:hover { background: var(--err-soft); border-color: color-mix(in srgb, var(--err) 30%, transparent); }
+  button.link { box-shadow: none; }
+  button.link:hover { background: none; text-decoration: underline; }
+  button.small { padding: 5px 11px; font-size: 12px; border-radius: 9px; }
+  button:disabled, a.btn.disabled { box-shadow: none; transform: none; }
+  .chip { padding: 4px 10px; transition: background .15s, transform .12s; box-shadow: none; }
+  .chip:hover { background: color-mix(in srgb, var(--accent) 18%, var(--accent-soft)); }
+
+  /* ---------- Contacts ---------- */
+  .drop { border: 1.5px dashed color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 16px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 55%, var(--card)), var(--card)); }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 4px var(--ring); }
+  .links { gap: 6px 14px; }
+  .links a:hover, .links button:hover { text-decoration: underline; background: none; }
+  .links button { box-shadow: none; }
+  .summary { background: var(--card-2); border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 14px; }
+  details.fold { border-radius: 14px; border-color: var(--line); overflow: hidden; }
+  details.fold > summary { padding: 12px 14px; }
+  details.fold > summary:hover { background: var(--card-2); }
+  details.fold > .fold-body { padding: 2px 14px 14px; }
+
+  /* ---------- Send ---------- */
+  .modes { gap: 12px; }
+  .modes button { padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); gap: 4px; box-shadow: var(--shadow-xs); }
+  .modes button:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--card); }
+  .modes button b { font-size: 15px; }
+  .modes button.active { border: 1.5px solid var(--accent); padding: 13.5px 15.5px; background: linear-gradient(180deg, var(--accent-soft), var(--card)); box-shadow: 0 0 0 4px var(--ring); }
+  .notice { border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent); border-radius: 12px; }
+  .guide li::before { background: linear-gradient(135deg, var(--accent-2), var(--accent-strong)); color: #fff; }
+  .progress { height: 10px; background: var(--line-2); box-shadow: inset 0 1px 2px rgba(15, 23, 42, .06); }
+  .progress > div { background: linear-gradient(90deg, var(--accent-2), var(--accent), #2fbf71); background-size: 200% 100%; transition: width .4s cubic-bezier(.2, .8, .2, 1); }
+
+  /* ---------- Tables ---------- */
+  .table-wrap, .dnc-list, .tg-list { border-radius: 14px; border-color: var(--line); background: var(--card); }
+  th { background: color-mix(in srgb, var(--card-2) 92%, transparent); text-transform: uppercase; letter-spacing: .05em; font-size: 11px; padding: 10px 12px;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  td { padding: 10px 12px; border-bottom-color: var(--line-2); }
+  tbody tr { transition: background .12s; }
+  tbody tr:hover td { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+  .st-sent, .st-failed, .st-sending, .st-dnc { display: inline-block; }
+  .tg-list label, .saved-lists .item { border-bottom-color: var(--line-2); transition: background .12s; }
+
+  /* ---------- Phone preview: a device ---------- */
+  .phone { border-radius: 34px; border: 9px solid #0f1424; box-shadow: var(--shadow-lg), inset 0 0 0 1px rgba(255, 255, 255, .04); position: relative; }
+  @media (prefers-color-scheme: dark) { .phone { border-color: #1d2438; } }
+  .phone::before { content: ""; position: absolute; top: 6px; left: 50%; transform: translateX(-50%); width: 76px; height: 18px; border-radius: 99px; background: #0f1424; z-index: 2; }
+  @media (prefers-color-scheme: dark) { .phone::before { background: #1d2438; } }
+  .chat-head { padding: 30px 14px 10px; box-shadow: 0 1px 0 rgba(0, 0, 0, .06); }
+  .chat-body { min-height: 320px; }
+  .bubble { border-radius: 14px 4px 14px 14px; padding: 8px 10px 5px; box-shadow: 0 1px 1.5px rgba(0, 0, 0, .13); }
+  .phone-note { margin-top: 12px; }
+
+  /* ---------- Campaigns ---------- */
+  .page-head { margin-bottom: 18px; }
+  .page-head h2 { font-size: 24px; font-weight: 700; }
+  #campList { gap: 16px; }
+  .srv { padding: 18px; position: relative; overflow: hidden; transition: transform .18s ease, box-shadow .18s ease; }
+  .srv::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--wa), var(--wa-deep)); }
+  .srv:has(.ch-tag.tg)::before { background: linear-gradient(90deg, #37aee2, var(--tg-deep)); }
+  .srv:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+  .srv .head b { font-size: 16px; font-family: var(--display); font-weight: 600; }
+  .empty { border-radius: var(--radius); border: 1.5px dashed var(--line); background: color-mix(in srgb, var(--card) 70%, transparent); }
+  .tile { border-radius: 14px; border-color: var(--line); background: linear-gradient(180deg, var(--card), var(--card-2)); box-shadow: var(--shadow-xs); }
+  .tile .val { font-size: 24px; }
+
+  /* ---------- Popups: dim and blur the page behind ---------- */
+  .login:not(#login):not(#pwModal) {
+    background: rgba(9, 13, 24, .42); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    animation: fade .16s ease-out;
+  }
+  .login:not(#login):not(#pwModal) > .card, .login:not(#login):not(#pwModal) > form { box-shadow: var(--shadow-lg); border-radius: 22px; animation: pop .18s cubic-bezier(.2, .9, .3, 1.2); }
+  #login, #pwModal {
+    background:
+      radial-gradient(800px 500px at 15% 10%, rgba(124, 108, 242, .22), transparent 60%),
+      radial-gradient(700px 500px at 90% 90%, rgba(37, 211, 102, .14), transparent 60%),
+      var(--bg);
+  }
+  #login form, #pwModal form { box-shadow: var(--shadow-lg); border-radius: 24px; padding: 30px 28px; }
+  #login form button.primary, #pwModal form button.primary { width: 100%; padding: 12px 16px; font-size: 15px; margin-top: 16px; }
+
+  /* ---------- Toast ---------- */
+  .toast { background: #0f172a; color: #f8fafc; border-radius: 14px; padding: 12px 18px; font-weight: 500; box-shadow: var(--shadow-lg); animation: rise .22s cubic-bezier(.2, .9, .3, 1.15); }
+  @media (prefers-color-scheme: dark) { .toast { background: #f1f4fb; color: #0f172a; } }
+  #newVersionBar { border-radius: 14px !important; }
+
+  footer { justify-content: center; opacity: .85; }
+
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
+  @keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  /* Buttons that sit inside a switch or menu: no raised look */
+  nav.views button, .channel-bar .chseg button:not(.active), .seg button, .pw-eye, .usermenu .menu button, .links a, .links button,
+  .chat-head button, .guide-card details.step > summary, button.link { box-shadow: none; }
+  .seg button.active { box-shadow: var(--shadow-xs); }
+  .channel-bar .chseg button.active .ch-ic circle { fill: rgba(255, 255, 255, .24); }
 </style>
 </head>
 <body>
@@ -467,8 +675,8 @@
     <div class="channel-bar">
       <span class="lbl">Send with</span>
       <div class="chseg" id="channelSeg" role="tablist" aria-label="Messenger">
-        <button type="button" data-ch="whatsapp" class="active" role="tab">🟢 WhatsApp</button>
-        <button type="button" data-ch="telegram" role="tab">✈️ Telegram</button>
+        <button type="button" data-ch="whatsapp" class="active" role="tab"><svg class="ch-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" d="M12 5.2a6.8 6.8 0 0 0-5.9 10.2l-.9 3.4 3.5-.9A6.8 6.8 0 1 0 12 5.2zm3.6 9.4c-.15.43-.88.82-1.22.85-.33.04-.64.16-2.16-.45-1.82-.72-2.98-2.58-3.07-2.7-.09-.12-.73-.97-.73-1.86s.46-1.32.63-1.5c.16-.18.36-.22.48-.22h.35c.11 0 .26-.04.4.31.15.36.5 1.24.55 1.33.04.09.07.2.01.32-.06.12-.09.2-.18.3l-.27.32c-.09.09-.18.19-.08.37.1.18.46.76.99 1.23.68.6 1.25.79 1.43.88.18.09.28.07.39-.04.11-.12.45-.53.57-.71.12-.18.24-.15.4-.09.16.06 1.04.49 1.22.58.18.09.3.13.34.21.05.07.05.43-.1.85z"/></svg>WhatsApp</button>
+        <button type="button" data-ch="telegram" role="tab"><svg class="ch-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#229ED9"/><path fill="#fff" d="M5.4 11.7l11.6-4.5c.54-.2 1.01.13.83.95l-1.97 9.3c-.15.66-.54.82-1.09.51l-3-2.21-1.45 1.4c-.16.16-.3.3-.6.3l.21-3.05 5.56-5.02c.24-.21-.05-.33-.38-.12l-6.87 4.33-2.96-.92c-.64-.2-.66-.64.13-.96z"/></svg>Telegram</button>
       </div>
       <span class="ch-note" id="chNote"></span>
     </div>
