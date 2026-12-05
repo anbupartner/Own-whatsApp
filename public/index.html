@@ -564,6 +564,9 @@
   #usersTable td.u-when span { color: var(--muted); }
   #usersTable .u-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 250px; margin-left: auto; }
   #usersTable .u-actions button { padding: 6px 10px; font-size: 12.5px; border-radius: 9px; }
+  #usersTable .u-actions button.u-del { padding: 6px 8px; display: inline-flex; align-items: center; justify-content: center; }
+  #usersTable .u-actions { flex-wrap: nowrap; max-width: none; }
+  @media (max-width: 760px) { #usersTable .u-actions { flex-wrap: wrap; } }
   @media (max-width: 760px) {
     #usersTable thead { display: none; }
     #usersTable, #usersTable tbody, #usersTable tr, #usersTable td { display: block; width: 100%; }
@@ -2817,7 +2820,7 @@ function drawUsers() {
         ${u.role === "admin" ? "" : `<button data-uact="access" data-u="${esc(u.username)}">⏱ Access</button>`}
         <button data-uact="reset" data-u="${esc(u.username)}">Reset password</button>
         ${u.role === "admin" && u.username !== me ? `<button data-uact="role" data-u="${esc(u.username)}" data-role="user">Make user</button>` : ""}
-        <button data-uact="delete" data-u="${esc(u.username)}" class="danger" ${u.username === me ? "disabled" : ""}>Delete</button>
+        ${u.username === me ? "" : `<button data-uact="delete" data-u="${esc(u.username)}" class="danger u-del" title="Delete ${esc(u.username)}" aria-label="Delete ${esc(u.username)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>`}
       </div></td>
     </tr>`).join("") || `<tr><td colspan="5" class="hint">No users yet.</td></tr>`;
 }
