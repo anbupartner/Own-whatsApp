@@ -534,6 +534,20 @@
 
   footer { justify-content: center; opacity: .85; }
 
+  /* Access period (user plans) */
+  .access-pick { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .access-pick select { width: auto; }
+  .access-pick input[type="date"] { width: auto; }
+  .access-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .access-hint b { color: var(--text); }
+  .plan { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: var(--ok-soft); color: var(--ok); white-space: nowrap; }
+  .plan.soon { background: var(--warn-soft); color: var(--warn); }
+  .plan.over { background: var(--err-soft); color: var(--err); }
+  .plan.none { background: var(--card-2); color: var(--muted); }
+  #planBar { display: block; padding: 9px 16px; font-size: 13.5px; font-weight: 500; text-align: center;
+    background: linear-gradient(90deg, var(--warn-soft), color-mix(in srgb, var(--warn-soft) 70%, var(--card))); color: var(--warn); border-bottom: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); }
+  #planBar.last { background: linear-gradient(90deg, var(--err-soft), color-mix(in srgb, var(--err-soft) 70%, var(--card))); color: var(--err); border-bottom-color: color-mix(in srgb, var(--err) 25%, transparent); }
+  #accessModal form { max-width: 460px; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -667,6 +681,7 @@
       </details>
     </div>
   </div>
+  <div id="planBar" class="hidden" role="status"></div>
 </header>
 
 <main>
@@ -918,16 +933,30 @@ This is a quick update from our team. Reply STOP if you don't want these message
           <option value="user">User</option>
           <option value="admin">Admin</option>
         </select>
-        <button class="primary" id="addUserBtn">Add user</button>
       </div>
-      <div class="hint">Users can send and manage campaigns. Admins can also add users and reset passwords.</div>
+      <div id="newAccessWrap">
+        <label for="newAccess">Access period</label>
+        <div class="access-pick" data-access="new">
+          <select id="newAccess" data-access-sel>
+            <option value="">No limit</option>
+            <option value="30" selected>30 days</option>
+            <option value="60">60 days</option>
+            <option value="90">90 days</option>
+            <option value="custom">Custom date…</option>
+          </select>
+          <input type="date" id="newAccessDate" data-access-date class="hidden" aria-label="Last day of access" />
+        </div>
+        <div class="access-hint" data-access-hint></div>
+      </div>
+      <button class="primary" id="addUserBtn" style="margin-top:10px">Add user</button>
+      <div class="hint">Users can send and manage campaigns. Admins can also add users and reset passwords, and never expire.</div>
       <div class="temp hidden" id="tempBox"></div>
     </section>
     <section class="card" style="margin-top:14px">
       <div class="table-wrap" style="margin-top:0;max-height:none">
         <table>
-          <thead><tr><th>User</th><th>Role</th><th>Last login</th><th>Added</th><th></th></tr></thead>
-          <tbody id="usersBody"><tr><td colspan="5" class="hint">Loading…</td></tr></tbody>
+          <thead><tr><th>User</th><th>Role</th><th>Access</th><th>Last login</th><th>Added</th><th></th></tr></thead>
+          <tbody id="usersBody"><tr><td colspan="6" class="hint">Loading…</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -1190,6 +1219,36 @@ This is a quick update from our team. Reply STOP if you don't want these message
   </form>
 </div>
 
+<!-- Change a user's access period -->
+<div id="accessModal" class="login hidden">
+  <form id="accessForm" class="card" novalidate>
+    <div class="row" style="align-items:flex-start">
+      <div class="grow">
+        <h2 style="margin:0">⏱ Access for <span id="acName"></span></h2>
+        <p class="hint" style="margin-top:4px" id="acNow"></p>
+      </div>
+      <button type="button" id="acClose" aria-label="Close">✕</button>
+    </div>
+    <label for="acSel">New access period, from today</label>
+    <div class="access-pick" data-access="edit">
+      <select id="acSel" data-access-sel>
+        <option value="">No limit</option>
+        <option value="30">30 days</option>
+        <option value="60">60 days</option>
+        <option value="90">90 days</option>
+        <option value="custom">Custom date…</option>
+      </select>
+      <input type="date" id="acDate" data-access-date class="hidden" aria-label="Last day of access" />
+    </div>
+    <div class="access-hint" data-access-hint></div>
+    <div class="st-failed hidden" id="acErr" style="margin-top:8px;font-size:13px"></div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button type="button" id="acCancel">Cancel</button>
+      <button type="submit" class="primary" id="acSave">Save access</button>
+    </div>
+  </form>
+</div>
+
 <!-- Edit a campaign's speed and schedule -->
 <div id="campEditModal" class="login hidden">
   <form id="campEditForm" class="card" novalidate>
@@ -1372,7 +1431,7 @@ const rawFetch = window.fetch.bind(window);
 window.fetch = async (...args) => {
   const r = await rawFetch(...args);
   if (String(args[0]).startsWith("/api/")) {
-    if (r.status === 401) showLogin();
+    if (r.status === 401) r.clone().json().then(j => showLogin(j.expired ? j.error : "")).catch(() => showLogin());
     else if (r.status === 403) r.clone().json().then(j => { if (j.mustChange) showPasswordForm(true); }).catch(() => {});
   }
   return r;
@@ -1564,9 +1623,10 @@ async function loadConfig() {
   if (me) {
     $("meName").textContent = me.name || me.username;
     $("meFull").textContent = `${me.name || me.username} (${me.username})`;
-    $("meRole").textContent = me.role === "admin" ? "Admin" : "User";
+    $("meRole").textContent = (me.role === "admin" ? "Admin" : "User") + (me.expiresAt ? ` · plan until ${fmtDay(me.expiresAt)} (${planText(me.expiresAt)})` : "");
     $("meAvatar").textContent = (me.name || me.username).trim().charAt(0).toUpperCase();
   }
+  showPlanBar(me);
   $("changePwBtn").classList.toggle("hidden", !cfg.accounts);
   const isAdmin = Boolean(me && me.role === "admin" && cfg.accounts && cfg.authRequired);
   $("usersTab").classList.toggle("hidden", !isAdmin);
@@ -2472,18 +2532,124 @@ function renderUsers(list) {
     <tr>
       <td><b>${esc(u.name)}</b><span class="you">${u.username === me ? "(you)" : ""}</span><br><span class="hint" style="margin:0">${esc(u.username)}${u.mustChange ? " · must set a new password" : ""}</span></td>
       <td><span class="role ${u.role}">${u.role === "admin" ? "Admin" : "User"}</span></td>
+      <td>${accessCell(u)}</td>
       <td>${ago(u.lastLoginAt)}</td>
       <td>${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : ""}${u.createdBy && u.createdBy !== "setup" ? ` <span class="hint" style="margin:0">by ${esc(u.createdBy)}</span>` : ""}</td>
       <td><div class="row" style="flex-wrap:nowrap">
+        ${u.role === "admin" ? "" : `<button data-uact="access" data-u="${esc(u.username)}">⏱ Access</button>`}
         <button data-uact="reset" data-u="${esc(u.username)}">Reset password</button>
         <button data-uact="role" data-u="${esc(u.username)}" data-role="${u.role === "admin" ? "user" : "admin"}">${u.role === "admin" ? "Make user" : "Make admin"}</button>
         <button data-uact="delete" data-u="${esc(u.username)}" class="danger" ${u.username === me ? "disabled" : ""}>Delete</button>
       </div></td>
-    </tr>`).join("") || `<tr><td colspan="5" class="hint">No users yet.</td></tr>`;
+    </tr>`).join("") || `<tr><td colspan="6" class="hint">No users yet.</td></tr>`;
+  usersCache = list;
 }
+// ---- Access periods ----
+// A plan of N days includes today: its last day is today + N − 1, and it ends at midnight after it.
+// "Days left" counts today, so the last day shows "1 day left"; the day after, it has expired.
+let usersCache = [];
+const DAY = 86400000;
+const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const endOfDay = (d) => { const x = new Date(d); x.setHours(23, 59, 59, 999); return x; };
+const fmtDay = (d) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const ymd = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+function daysLeft(iso) {
+  if (!iso || Date.parse(iso) <= Date.now()) return 0;
+  return Math.round((startOfDay(iso) - startOfDay(new Date())) / DAY) + 1;
+}
+const planText = (iso) => { const n = daysLeft(iso); return n ? `${n} day${n === 1 ? "" : "s"} left` : "expired"; };
+function accessCell(u) {
+  if (u.role === "admin") return '<span class="plan none">No end date</span>';
+  if (!u.expiresAt) return '<span class="plan none">No limit</span>';
+  const n = daysLeft(u.expiresAt);
+  const cls = !n ? "over" : n <= 3 ? "soon" : "";
+  return `<span class="plan ${cls}">${n ? planText(u.expiresAt) : "Expired"}</span><br><span class="hint" style="margin:0">${n ? "until" : "on"} ${fmtDay(u.expiresAt)}</span>`;
+}
+// The picker's choice as an end time: { value: ISO or null } or { error }
+function accessValue(which) {
+  const box = document.querySelector(`[data-access="${which}"]`);
+  const v = box.querySelector("[data-access-sel]").value;
+  if (!v) return { value: null, days: 0 };
+  let last;
+  if (v === "custom") {
+    const d = box.querySelector("[data-access-date]").value;
+    if (!d) return { error: "Pick the last day of access" };
+    last = new Date(d + "T00:00:00");
+    if (last < startOfDay(new Date())) return { error: "The last day can't be in the past" };
+  } else {
+    last = new Date(startOfDay(new Date()).getTime() + (Number(v) - 1) * DAY);
+  }
+  const days = Math.round((startOfDay(last) - startOfDay(new Date())) / DAY) + 1;
+  return { value: endOfDay(last).toISOString(), days, last };
+}
+function updateAccessHint(which) {
+  const box = document.querySelector(`[data-access="${which}"]`);
+  const sel = box.querySelector("[data-access-sel]"), date = box.querySelector("[data-access-date]");
+  date.classList.toggle("hidden", sel.value !== "custom");
+  date.min = ymd(new Date());
+  if (sel.value === "custom" && !date.value) date.value = ymd(new Date(Date.now() + 29 * DAY));
+  const r = accessValue(which), hint = box.nextElementSibling;
+  hint.innerHTML = r.error ? esc(r.error)
+    : !r.value ? "No end date: they can log in until you change it."
+    : `<b>${r.days} day${r.days === 1 ? "" : "s"}</b>, including today · last day <b>${fmtDay(r.last)}</b>. They're warned 3 days before it ends.`;
+}
+document.querySelectorAll("[data-access]").forEach(box => {
+  const which = box.dataset.access;
+  box.querySelector("[data-access-sel]").addEventListener("change", () => { updateAccessHint(which); if (box.querySelector("[data-access-sel]").value === "custom") box.querySelector("[data-access-date]").focus(); });
+  box.querySelector("[data-access-date]").addEventListener("input", () => updateAccessHint(which));
+});
+updateAccessHint("new");
+// Admins never expire: hide the period when adding an admin
+const syncNewRole = () => $("newAccessWrap").classList.toggle("hidden", $("newRole").value === "admin");
+$("newRole").addEventListener("change", syncNewRole);
+syncNewRole();
+
+let accessUser = null;
+function openAccess(username) {
+  const u = usersCache.find(x => x.username === username); if (!u) return;
+  accessUser = username;
+  $("acName").textContent = u.name || u.username;
+  $("acNow").innerHTML = !u.expiresAt ? "Now: <b>no limit</b>."
+    : daysLeft(u.expiresAt) ? `Now: until <b>${fmtDay(u.expiresAt)}</b> (${planText(u.expiresAt)}).`
+    : `Now: <b>expired</b> on ${fmtDay(u.expiresAt)}. Give a new period to let them log in again.`;
+  $("acSel").value = "30"; $("acDate").value = "";
+  $("acErr").classList.add("hidden");
+  updateAccessHint("edit");
+  $("accessModal").classList.remove("hidden");
+  setTimeout(() => $("acSel").focus(), 50);
+}
+const closeAccess = () => { $("accessModal").classList.add("hidden"); accessUser = null; };
+$("acClose").onclick = closeAccess; $("acCancel").onclick = closeAccess;
+$("accessModal").addEventListener("click", (e) => { if (e.target.id === "accessModal") closeAccess(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("accessModal").classList.contains("hidden")) closeAccess(); });
+$("accessForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const exp = accessValue("edit");
+  const err = (t) => { $("acErr").textContent = t; $("acErr").classList.remove("hidden"); };
+  if (exp.error) return err(exp.error);
+  $("acSave").disabled = true;
+  const who = accessUser;
+  const r = await api(`/api/users/${encodeURIComponent(who)}/access`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expiresAt: exp.value }) }).catch(() => ({ ok: false, error: "Couldn't reach the server." }));
+  $("acSave").disabled = false;
+  if (!r.ok) return err(r.error);
+  renderUsers(r.users);
+  closeAccess();
+  toast(exp.value ? `${who} can log in until ${fmtDay(exp.value)} (${exp.days} day${exp.days === 1 ? "" : "s"})` : `${who} has no end date now`);
+});
+
+// The logged-in user's plan: a bar in the last 3 days
+function showPlanBar(me) {
+  const bar = $("planBar");
+  const n = me && me.expiresAt ? daysLeft(me.expiresAt) : null;
+  if (!n || n > 3) { bar.classList.add("hidden"); return; }
+  bar.classList.toggle("last", n === 1);
+  bar.innerHTML = `<span>⏳ Your plan will expire in <b>${n} day${n === 1 ? "" : "s"}</b>${n === 1 ? " (today is the last day)" : `, on ${fmtDay(me.expiresAt)}`}. Contact your admin to renew it.</span>`;
+  bar.classList.remove("hidden");
+}
+
 async function loadUsers() {
   const r = await api("/api/users");
-  if (r.ok) renderUsers(r.users); else $("usersBody").innerHTML = `<tr><td colspan="5" class="st-failed">${esc(r.error)}</td></tr>`;
+  if (r.ok) renderUsers(r.users); else $("usersBody").innerHTML = `<tr><td colspan="6" class="st-failed">${esc(r.error)}</td></tr>`;
   loadRequests();
 }
 
@@ -2530,7 +2696,10 @@ setInterval(() => { if (!document.hidden) loadRequests(); }, 20000);
 $("addUserBtn").onclick = async () => {
   const username = $("newUser").value.trim().toLowerCase();
   if (!username) { $("newUser").focus(); return; }
-  const r = await api("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, name: $("newName").value.trim(), role: $("newRole").value }) });
+  const admin = $("newRole").value === "admin";
+  const exp = admin ? { value: null } : accessValue("new");
+  if (exp.error) { alert(exp.error); $("newAccessDate").focus(); return; }
+  const r = await api("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, name: $("newName").value.trim(), role: $("newRole").value, expiresAt: exp.value }) });
   if (!r.ok) return alert(r.error);
   $("newUser").value = ""; $("newName").value = "";
   renderUsers(r.users);
@@ -2539,6 +2708,7 @@ $("addUserBtn").onclick = async () => {
 $("usersBody").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-uact]"); if (!b) return;
   const u = b.dataset.u, act = b.dataset.uact;
+  if (act === "access") return openAccess(u);
   if (act === "reset" && !confirm(`Reset the password of ${u}? Their current password stops working and they're logged out.`)) return;
   if (act === "delete" && !confirm(`Delete the user ${u}? They won't be able to log in any more.`)) return;
   const r = await api(`/api/users/${encodeURIComponent(u)}/${act}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: b.dataset.role }) });
