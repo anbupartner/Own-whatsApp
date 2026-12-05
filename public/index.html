@@ -2261,7 +2261,7 @@ $("apiType").addEventListener("change", () => { applyMessageUi(); render(); });
 
 // ---------- Attachments ----------
 // Pictures in the message (sent as pictures, the message is the first one's caption) and files attached
-// (sent as documents). WhatsApp/Telegram send each as its own message, pictures first.
+// (sent as documents). Telegram sends the pictures as one album; WhatsApp sends each as its own message. Pictures first.
 const MAX_ATTACH = 10;
 const IMAGE_TYPES = ["image/jpeg", "image/png"];
 const fmtSize = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.ceil(b / 1024) + " KB";
@@ -2363,7 +2363,9 @@ function renderAttachment() {
     + (imgs.length ? `<div class="pic-note">${imgs.length === 1 ? "1 picture" : imgs.length + " pictures"} · your message below is the caption${imgs.length > 1 ? " of the first" : ""}.</div>` : "");
   $("msgImgBtn").textContent = imgs.length ? "🖼 Add more" : "🖼 Add image";
   $("msgImgHint").textContent = !imgs.length ? "or paste (Ctrl+V) or drop pictures into the message"
-    : mode === "api" ? "Each picture is sent as its own message; the caption can be up to 1024 characters."
+    : mode === "api" ? (imgs.length < 2 ? "The caption can be up to 1024 characters."
+      : isTg() ? "The pictures go as one album, with your message as its caption (up to 1024 characters)."
+      : "WhatsApp can't send albums: each picture arrives as its own message, back to back (WhatsApp usually groups 4 or more into an album).")
     : "Opening chats can't carry pictures: after a chat opens, use Copy image and press Ctrl+V for each.";
 
   // the Attach section: file list
@@ -2389,7 +2391,9 @@ function renderAttachment() {
   const isTpl = useTemplate();
   $("attHint").textContent = mode !== "api" ? ""
     : isTpl ? (all.length > 1 ? "Template mode sends only one attachment (in the template header). Remove the others." : "Template mode: the attachment goes in the template header, so the template must have an IMAGE or DOCUMENT header.")
-    : all.length > 1 ? `${all.length} attachments: each is sent as its own message, pictures first; your text is the caption of the first.`
+    : all.length > 1 ? (isTg() && imgs.length > 1
+      ? `${imgs.length} pictures as one album with your text as the caption${all.length - imgs.length === 1 ? ", then the file" : all.length > imgs.length ? `, then the ${all.length - imgs.length} files, each as its own message` : ""}.`
+      : `${all.length} attachments: each is sent as its own message, pictures first; your text is the caption of the first.`)
     : "Your message is sent as the caption (up to 1024 characters).";
   const notes = [];
   if (imgs.length) notes.push(imgs.length > 1 ? `after a chat opens, click Copy image and press Ctrl+V for each of the ${imgs.length} pictures` : "after a chat opens, click Copy image and press Ctrl+V in the chat");
