@@ -549,6 +549,9 @@
   #planBar.last { background: linear-gradient(90deg, var(--err-soft), color-mix(in srgb, var(--err-soft) 70%, var(--card))); color: var(--err); border-bottom-color: color-mix(in srgb, var(--err) 25%, transparent); }
   #accessModal form, #renewModal form { max-width: 460px; }
   #profileModal form { max-width: 480px; }
+  #profileModal .pf-phone { display: flex; gap: 8px; }
+  #profileModal .pf-phone select { flex: 0 0 auto; width: 150px; }
+  #profileModal .pf-phone input { flex: 1 1 auto; min-width: 0; }
   #profileModal .pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
   @media (max-width: 520px) { #profileModal .pf-grid { grid-template-columns: 1fr; } }
   #profileModal label .reqmark { color: var(--err); margin-left: 2px; }
@@ -676,15 +679,14 @@
     <p class="hint" id="pfIntro" style="margin-top:0">Tell us how to reach you. All fields are required.</p>
     <label for="pfName">Full name<span class="reqmark">*</span></label>
     <input id="pfName" autocomplete="name" maxlength="60" required placeholder="e.g. Ravi Kumar" />
+    <label for="pfPhone">Contact number<span class="reqmark">*</span></label>
+    <div class="pf-phone">
+      <select id="pfCode" aria-label="Country code"></select>
+      <input id="pfPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="18" required placeholder="98765 43210" />
+    </div>
+    <label for="pfEmail">Email ID<span class="reqmark">*</span></label>
+    <input id="pfEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" required placeholder="name@example.com" />
     <div class="pf-grid">
-      <div>
-        <label for="pfPhone">Contact number<span class="reqmark">*</span></label>
-        <input id="pfPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="+91 98765 43210" />
-      </div>
-      <div>
-        <label for="pfEmail">Email ID<span class="reqmark">*</span></label>
-        <input id="pfEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" required placeholder="name@example.com" />
-      </div>
       <div>
         <label for="pfCountry">Country<span class="reqmark">*</span></label>
         <select id="pfCountry" autocomplete="country-name" required>
@@ -1722,6 +1724,19 @@ $("pwForm").addEventListener("submit", async (e) => {
 });
 
 // ---- Profile ----
+// Country → dialling code (the code dropdown follows the chosen country until changed by hand)
+const DIAL = { "India":"91","Afghanistan":"93","Albania":"355","Algeria":"213","Andorra":"376","Angola":"244","Antigua and Barbuda":"1","Argentina":"54","Armenia":"374","Australia":"61","Austria":"43","Azerbaijan":"994","Bahamas":"1","Bahrain":"973","Bangladesh":"880","Barbados":"1","Belarus":"375","Belgium":"32","Belize":"501","Benin":"229","Bhutan":"975","Bolivia":"591","Bosnia and Herzegovina":"387","Botswana":"267","Brazil":"55","Brunei":"673","Bulgaria":"359","Burkina Faso":"226","Burundi":"257","Cambodia":"855","Cameroon":"237","Canada":"1","Cape Verde":"238","Central African Republic":"236","Chad":"235","Chile":"56","China":"86","Colombia":"57","Comoros":"269","Congo":"242","Costa Rica":"506","Croatia":"385","Cuba":"53","Cyprus":"357","Czechia":"420","Democratic Republic of the Congo":"243","Denmark":"45","Djibouti":"253","Dominica":"1","Dominican Republic":"1","Ecuador":"593","Egypt":"20","El Salvador":"503","Equatorial Guinea":"240","Eritrea":"291","Estonia":"372","Eswatini":"268","Ethiopia":"251","Fiji":"679","Finland":"358","France":"33","Gabon":"241","Gambia":"220","Georgia":"995","Germany":"49","Ghana":"233","Greece":"30","Grenada":"1","Guatemala":"502","Guinea":"224","Guinea-Bissau":"245","Guyana":"592","Haiti":"509","Honduras":"504","Hong Kong":"852","Hungary":"36","Iceland":"354","Indonesia":"62","Iran":"98","Iraq":"964","Ireland":"353","Israel":"972","Italy":"39","Ivory Coast":"225","Jamaica":"1","Japan":"81","Jordan":"962","Kazakhstan":"7","Kenya":"254","Kiribati":"686","Kuwait":"965","Kyrgyzstan":"996","Laos":"856","Latvia":"371","Lebanon":"961","Lesotho":"266","Liberia":"231","Libya":"218","Liechtenstein":"423","Lithuania":"370","Luxembourg":"352","Madagascar":"261","Malawi":"265","Malaysia":"60","Maldives":"960","Mali":"223","Malta":"356","Marshall Islands":"692","Mauritania":"222","Mauritius":"230","Mexico":"52","Micronesia":"691","Moldova":"373","Monaco":"377","Mongolia":"976","Montenegro":"382","Morocco":"212","Mozambique":"258","Myanmar":"95","Namibia":"264","Nauru":"674","Nepal":"977","Netherlands":"31","New Zealand":"64","Nicaragua":"505","Niger":"227","Nigeria":"234","North Korea":"850","North Macedonia":"389","Norway":"47","Oman":"968","Pakistan":"92","Palau":"680","Palestine":"970","Panama":"507","Papua New Guinea":"675","Paraguay":"595","Peru":"51","Philippines":"63","Poland":"48","Portugal":"351","Qatar":"974","Romania":"40","Russia":"7","Rwanda":"250","Saint Kitts and Nevis":"1","Saint Lucia":"1","Saint Vincent and the Grenadines":"1","Samoa":"685","San Marino":"378","Sao Tome and Principe":"239","Saudi Arabia":"966","Senegal":"221","Serbia":"381","Seychelles":"248","Sierra Leone":"232","Singapore":"65","Slovakia":"421","Slovenia":"386","Solomon Islands":"677","Somalia":"252","South Africa":"27","South Korea":"82","South Sudan":"211","Spain":"34","Sri Lanka":"94","Sudan":"249","Suriname":"597","Sweden":"46","Switzerland":"41","Syria":"963","Taiwan":"886","Tajikistan":"992","Tanzania":"255","Thailand":"66","Timor-Leste":"670","Togo":"228","Tonga":"676","Trinidad and Tobago":"1","Tunisia":"216","Turkey":"90","Turkmenistan":"993","Tuvalu":"688","Uganda":"256","Ukraine":"380","United Arab Emirates":"971","United Kingdom":"44","United States":"1","Uruguay":"598","Uzbekistan":"998","Vanuatu":"678","Vatican City":"39","Venezuela":"58","Vietnam":"84","Yemen":"967","Zambia":"260","Zimbabwe":"263" };
+$("pfCode").innerHTML = Object.entries(DIAL).map(([c, d]) => `<option value="${esc(c)}">+${d} ${esc(c)}</option>`).join("");
+let pfCodeTouched = false;
+// "+919840012345" → { country, number } (prefers the profile's country when its code matches)
+function splitPhone(phone, country) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return { country: country && DIAL[country] ? country : "India", number: "" };
+  if (country && DIAL[country] && digits.startsWith(DIAL[country])) return { country, number: digits.slice(DIAL[country].length) };
+  let best = null;
+  for (const [c, d] of Object.entries(DIAL)) if (digits.startsWith(d) && (!best || d.length > DIAL[best].length)) best = c;
+  return best ? { country: best, number: digits.slice(DIAL[best].length) } : { country: "India", number: digits };
+}
 let pfForced = false;
 const pfIsIndia = () => $("pfCountry").value === "India";
 function syncStateField() {
@@ -1741,7 +1756,9 @@ function showProfileForm(forced) {
   $("pfCancel").classList.toggle("hidden", forced);
   $("pfSave").textContent = forced ? "Save and continue" : "Save changes";
   $("pfName").value = me.name && me.name !== me.username ? me.name : "";
-  $("pfPhone").value = p.phone || "";
+  const sp = splitPhone(p.phone, p.country || "India");
+  $("pfCode").value = sp.country; $("pfPhone").value = sp.number;
+  pfCodeTouched = Boolean(p.phone) && sp.country !== (p.country || "India");
   $("pfEmail").value = p.email || "";
   $("pfCountry").value = p.country || "India";
   if (!$("pfCountry").value) $("pfCountry").value = "India";
@@ -1753,20 +1770,30 @@ function showProfileForm(forced) {
   $("profileModal").classList.remove("hidden");
   setTimeout(() => $("pfName").focus(), 50);
 }
+$("pfCode").addEventListener("change", () => { pfCodeTouched = true; $("pfPhone").focus(); });
+$("pfCountry").addEventListener("change", () => { if (!pfCodeTouched && DIAL[$("pfCountry").value]) $("pfCode").value = $("pfCountry").value; });
 $("pfCountry").addEventListener("change", () => { syncStateField(); $("pfStateSel").value = ""; $("pfState").value = ""; });
+function pfFullPhone() {
+  const raw = $("pfPhone").value.trim();
+  if (raw.startsWith("+")) return "+" + raw.replace(/\D/g, "");
+  return "+" + DIAL[$("pfCode").value] + raw.replace(/\D/g, "").replace(/^0+/, "");
+}
 $("profileBtn").onclick = () => { $("userMenu").open = false; showProfileForm(false); };
 $("pfCancel").onclick = () => $("profileModal").classList.add("hidden");
 $("profileForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const v = {
-    name: $("pfName").value.trim(), phone: $("pfPhone").value.trim(), email: $("pfEmail").value.trim(),
+    name: $("pfName").value.trim(), phone: pfFullPhone(), email: $("pfEmail").value.trim(),
     country: $("pfCountry").value, state: pfIsIndia() ? $("pfStateSel").value : $("pfState").value.trim(),
   };
   // check here first, pointing at the field to fix
   const fail = (id, msg) => { $("pfErr").textContent = msg; $(id).classList.add("bad"); $(id).focus(); };
   document.querySelectorAll("#profileForm .bad").forEach(el => el.classList.remove("bad"));
   if (v.name.length < 2) return fail("pfName", "Enter your full name");
-  if (!/^\+?\d{7,15}$/.test(v.phone.replace(/[\s\-().]/g, ""))) return fail("pfPhone", "Enter a valid contact number (7–15 digits, e.g. +91 98765 43210)");
+  const nat = $("pfPhone").value.trim();
+  if (!nat) return fail("pfPhone", "Enter your contact number");
+  if (!/^[+\d\s\-().]+$/.test(nat)) return fail("pfPhone", "Use only digits in the contact number");
+  if (!/^\+\d{7,15}$/.test(v.phone) || v.phone.replace(/\D/g, "").length - (nat.startsWith("+") ? 0 : DIAL[$("pfCode").value].length) < 4) return fail("pfPhone", `Enter a valid contact number, e.g. +${DIAL[$("pfCode").value]} 98765 43210`);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) return fail("pfEmail", "Enter a valid email address");
   if (!v.country) return fail("pfCountry", "Choose your country");
   if (!v.state) return fail(pfIsIndia() ? "pfStateSel" : "pfState", "Choose your state");
