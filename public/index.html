@@ -513,19 +513,19 @@
   .tile .val { font-size: 24px; }
 
   /* ---------- Popups: dim and blur the page behind ---------- */
-  .login:not(#login):not(#pwModal) {
+  .login:not(#login):not(#pwModal):not(#profileModal) {
     background: rgba(9, 13, 24, .42); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
     animation: fade .16s ease-out;
   }
-  .login:not(#login):not(#pwModal) > .card, .login:not(#login):not(#pwModal) > form { box-shadow: var(--shadow-lg); border-radius: 22px; animation: pop .18s cubic-bezier(.2, .9, .3, 1.2); }
-  #login, #pwModal {
+  .login:not(#login):not(#pwModal):not(#profileModal) > .card, .login:not(#login):not(#pwModal):not(#profileModal) > form { box-shadow: var(--shadow-lg); border-radius: 22px; animation: pop .18s cubic-bezier(.2, .9, .3, 1.2); }
+  #login, #pwModal, #profileModal {
     background:
       radial-gradient(800px 500px at 15% 10%, rgba(124, 108, 242, .22), transparent 60%),
       radial-gradient(700px 500px at 90% 90%, rgba(37, 211, 102, .14), transparent 60%),
       var(--bg);
   }
-  #login form, #pwModal form { box-shadow: var(--shadow-lg); border-radius: 24px; padding: 30px 28px; }
-  #login form button.primary, #pwModal form button.primary { width: 100%; padding: 12px 16px; font-size: 15px; margin-top: 16px; }
+  #login form, #pwModal form, #profileModal form { box-shadow: var(--shadow-lg); border-radius: 24px; padding: 30px 28px; }
+  #login form button.primary, #pwModal form button.primary, #profileModal form button.primary { width: 100%; padding: 12px 16px; font-size: 15px; margin-top: 16px; }
 
   /* ---------- Toast ---------- */
   .toast { background: #0f172a; color: #f8fafc; border-radius: 14px; padding: 12px 18px; font-weight: 500; box-shadow: var(--shadow-lg); animation: rise .22s cubic-bezier(.2, .9, .3, 1.15); }
@@ -548,6 +548,13 @@
     background: linear-gradient(90deg, var(--warn-soft), color-mix(in srgb, var(--warn-soft) 70%, var(--card))); color: var(--warn); border-bottom: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); }
   #planBar.last { background: linear-gradient(90deg, var(--err-soft), color-mix(in srgb, var(--err-soft) 70%, var(--card))); color: var(--err); border-bottom-color: color-mix(in srgb, var(--err) 25%, transparent); }
   #accessModal form, #renewModal form { max-width: 460px; }
+  #profileModal form { max-width: 480px; }
+  #profileModal .pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  @media (max-width: 520px) { #profileModal .pf-grid { grid-template-columns: 1fr; } }
+  #profileModal label .reqmark { color: var(--err); margin-left: 2px; }
+  #profileModal input:invalid:not(:placeholder-shown), #profileModal .bad { border-color: var(--err); }
+  .u-contact { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .u-contact a { color: inherit; }
   #contactAdminBtn { width: 100%; margin-top: 10px; }
   #contactAdminBtn:disabled { opacity: 1; color: var(--muted); background: var(--soft, transparent); box-shadow: none; cursor: default; }
   #rnMsg { width: 100%; min-height: 96px; resize: vertical; }
@@ -662,6 +669,46 @@
   </form>
 </div>
 
+<!-- Profile: required once after the first login; editable from the account menu -->
+<div id="profileModal" class="login hidden">
+  <form id="profileForm" class="card" novalidate>
+    <h2 style="margin-bottom:4px" id="pfTitle">Complete your profile</h2>
+    <p class="hint" id="pfIntro" style="margin-top:0">Tell us how to reach you. All fields are required.</p>
+    <label for="pfName">Full name<span class="reqmark">*</span></label>
+    <input id="pfName" autocomplete="name" maxlength="60" required placeholder="e.g. Ravi Kumar" />
+    <div class="pf-grid">
+      <div>
+        <label for="pfPhone">Contact number<span class="reqmark">*</span></label>
+        <input id="pfPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="+91 98765 43210" />
+      </div>
+      <div>
+        <label for="pfEmail">Email ID<span class="reqmark">*</span></label>
+        <input id="pfEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" required placeholder="name@example.com" />
+      </div>
+      <div>
+        <label for="pfCountry">Country<span class="reqmark">*</span></label>
+        <select id="pfCountry" autocomplete="country-name" required>
+          <option value="">Choose country…</option>
+          <option>India</option><option>Afghanistan</option><option>Albania</option><option>Algeria</option><option>Andorra</option><option>Angola</option><option>Antigua and Barbuda</option><option>Argentina</option><option>Armenia</option><option>Australia</option><option>Austria</option><option>Azerbaijan</option><option>Bahamas</option><option>Bahrain</option><option>Bangladesh</option><option>Barbados</option><option>Belarus</option><option>Belgium</option><option>Belize</option><option>Benin</option><option>Bhutan</option><option>Bolivia</option><option>Bosnia and Herzegovina</option><option>Botswana</option><option>Brazil</option><option>Brunei</option><option>Bulgaria</option><option>Burkina Faso</option><option>Burundi</option><option>Cambodia</option><option>Cameroon</option><option>Canada</option><option>Cape Verde</option><option>Central African Republic</option><option>Chad</option><option>Chile</option><option>China</option><option>Colombia</option><option>Comoros</option><option>Congo</option><option>Costa Rica</option><option>Croatia</option><option>Cuba</option><option>Cyprus</option><option>Czechia</option><option>Democratic Republic of the Congo</option><option>Denmark</option><option>Djibouti</option><option>Dominica</option><option>Dominican Republic</option><option>Ecuador</option><option>Egypt</option><option>El Salvador</option><option>Equatorial Guinea</option><option>Eritrea</option><option>Estonia</option><option>Eswatini</option><option>Ethiopia</option><option>Fiji</option><option>Finland</option><option>France</option><option>Gabon</option><option>Gambia</option><option>Georgia</option><option>Germany</option><option>Ghana</option><option>Greece</option><option>Grenada</option><option>Guatemala</option><option>Guinea</option><option>Guinea-Bissau</option><option>Guyana</option><option>Haiti</option><option>Honduras</option><option>Hong Kong</option><option>Hungary</option><option>Iceland</option><option>Indonesia</option><option>Iran</option><option>Iraq</option><option>Ireland</option><option>Israel</option><option>Italy</option><option>Ivory Coast</option><option>Jamaica</option><option>Japan</option><option>Jordan</option><option>Kazakhstan</option><option>Kenya</option><option>Kiribati</option><option>Kuwait</option><option>Kyrgyzstan</option><option>Laos</option><option>Latvia</option><option>Lebanon</option><option>Lesotho</option><option>Liberia</option><option>Libya</option><option>Liechtenstein</option><option>Lithuania</option><option>Luxembourg</option><option>Madagascar</option><option>Malawi</option><option>Malaysia</option><option>Maldives</option><option>Mali</option><option>Malta</option><option>Marshall Islands</option><option>Mauritania</option><option>Mauritius</option><option>Mexico</option><option>Micronesia</option><option>Moldova</option><option>Monaco</option><option>Mongolia</option><option>Montenegro</option><option>Morocco</option><option>Mozambique</option><option>Myanmar</option><option>Namibia</option><option>Nauru</option><option>Nepal</option><option>Netherlands</option><option>New Zealand</option><option>Nicaragua</option><option>Niger</option><option>Nigeria</option><option>North Korea</option><option>North Macedonia</option><option>Norway</option><option>Oman</option><option>Pakistan</option><option>Palau</option><option>Palestine</option><option>Panama</option><option>Papua New Guinea</option><option>Paraguay</option><option>Peru</option><option>Philippines</option><option>Poland</option><option>Portugal</option><option>Qatar</option><option>Romania</option><option>Russia</option><option>Rwanda</option><option>Saint Kitts and Nevis</option><option>Saint Lucia</option><option>Saint Vincent and the Grenadines</option><option>Samoa</option><option>San Marino</option><option>Sao Tome and Principe</option><option>Saudi Arabia</option><option>Senegal</option><option>Serbia</option><option>Seychelles</option><option>Sierra Leone</option><option>Singapore</option><option>Slovakia</option><option>Slovenia</option><option>Solomon Islands</option><option>Somalia</option><option>South Africa</option><option>South Korea</option><option>South Sudan</option><option>Spain</option><option>Sri Lanka</option><option>Sudan</option><option>Suriname</option><option>Sweden</option><option>Switzerland</option><option>Syria</option><option>Taiwan</option><option>Tajikistan</option><option>Tanzania</option><option>Thailand</option><option>Timor-Leste</option><option>Togo</option><option>Tonga</option><option>Trinidad and Tobago</option><option>Tunisia</option><option>Turkey</option><option>Turkmenistan</option><option>Tuvalu</option><option>Uganda</option><option>Ukraine</option><option>United Arab Emirates</option><option>United Kingdom</option><option>United States</option><option>Uruguay</option><option>Uzbekistan</option><option>Vanuatu</option><option>Vatican City</option><option>Venezuela</option><option>Vietnam</option><option>Yemen</option><option>Zambia</option><option>Zimbabwe</option>
+        </select>
+      </div>
+      <div>
+        <label for="pfState">State<span class="reqmark">*</span></label>
+        <select id="pfStateSel" class="hidden" aria-label="State">
+          <option value="">Choose state…</option>
+          <option>Andaman and Nicobar Islands</option><option>Andhra Pradesh</option><option>Arunachal Pradesh</option><option>Assam</option><option>Bihar</option><option>Chandigarh</option><option>Chhattisgarh</option><option>Dadra and Nagar Haveli and Daman and Diu</option><option>Delhi</option><option>Goa</option><option>Gujarat</option><option>Haryana</option><option>Himachal Pradesh</option><option>Jammu and Kashmir</option><option>Jharkhand</option><option>Karnataka</option><option>Kerala</option><option>Ladakh</option><option>Lakshadweep</option><option>Madhya Pradesh</option><option>Maharashtra</option><option>Manipur</option><option>Meghalaya</option><option>Mizoram</option><option>Nagaland</option><option>Odisha</option><option>Puducherry</option><option>Punjab</option><option>Rajasthan</option><option>Sikkim</option><option>Tamil Nadu</option><option>Telangana</option><option>Tripura</option><option>Uttar Pradesh</option><option>Uttarakhand</option><option>West Bengal</option>
+        </select>
+        <input id="pfState" autocomplete="address-level1" maxlength="60" placeholder="Your state / province" />
+      </div>
+    </div>
+    <div class="st-failed" id="pfErr" style="min-height:20px;margin-top:8px;font-size:13px"></div>
+    <div class="row">
+      <button type="button" id="pfCancel">Cancel</button>
+      <button class="primary grow" type="submit" id="pfSave">Save and continue</button>
+    </div>
+  </form>
+</div>
+
 <header>
   <div class="bar">
     <div class="brand">
@@ -681,6 +728,7 @@
         <summary><span class="avatar sm" id="meAvatar">?</span><span id="meName">Account</span></summary>
         <div class="menu">
           <div class="menu-head"><b id="meFull"></b><span id="meRole"></span></div>
+          <button id="profileBtn">👤 My profile</button>
           <button id="changePwBtn">🔑 Change password</button>
           <button id="logoutBtn">↩ Log out</button>
         </div>
@@ -1462,7 +1510,7 @@ window.fetch = async (...args) => {
   const r = await rawFetch(...args);
   if (String(args[0]).startsWith("/api/")) {
     if (r.status === 401) r.clone().json().then(j => showLogin(j.expired ? j.error : "")).catch(() => showLogin());
-    else if (r.status === 403) r.clone().json().then(j => { if (j.mustChange) showPasswordForm(true); }).catch(() => {});
+    else if (r.status === 403) r.clone().json().then(j => { if (j.mustChange) showPasswordForm(true); else if (j.needsProfile) showProfileForm(true); }).catch(() => {});
   }
   return r;
 };
@@ -1673,6 +1721,68 @@ $("pwForm").addEventListener("submit", async (e) => {
   if (pwForced) { await loadConfig(); pollServer(); }
 });
 
+// ---- Profile ----
+let pfForced = false;
+const pfIsIndia = () => $("pfCountry").value === "India";
+function syncStateField() {
+  const india = pfIsIndia();
+  $("pfStateSel").classList.toggle("hidden", !india);
+  $("pfState").classList.toggle("hidden", india);
+}
+function showProfileForm(forced) {
+  if (!$("profileModal").classList.contains("hidden") && (pfForced || !forced)) return;
+  if (!$("pwModal").classList.contains("hidden")) return; // the password comes first
+  const me = cfg.user || {}, p = me.profile || {};
+  pfForced = forced;
+  $("pfTitle").textContent = forced ? "Complete your profile" : "My profile";
+  $("pfIntro").textContent = forced
+    ? `Welcome${me.name ? ", " + me.name : ""}! Before you start, tell us how to reach you. All fields are required.`
+    : "Update your details. All fields are required.";
+  $("pfCancel").classList.toggle("hidden", forced);
+  $("pfSave").textContent = forced ? "Save and continue" : "Save changes";
+  $("pfName").value = me.name && me.name !== me.username ? me.name : "";
+  $("pfPhone").value = p.phone || "";
+  $("pfEmail").value = p.email || "";
+  $("pfCountry").value = p.country || "India";
+  if (!$("pfCountry").value) $("pfCountry").value = "India";
+  syncStateField();
+  $("pfStateSel").value = pfIsIndia() ? (p.state || "") : "";
+  $("pfState").value = pfIsIndia() ? "" : (p.state || "");
+  $("pfErr").textContent = "";
+  document.querySelectorAll("#profileForm .bad").forEach(el => el.classList.remove("bad"));
+  $("profileModal").classList.remove("hidden");
+  setTimeout(() => $("pfName").focus(), 50);
+}
+$("pfCountry").addEventListener("change", () => { syncStateField(); $("pfStateSel").value = ""; $("pfState").value = ""; });
+$("profileBtn").onclick = () => { $("userMenu").open = false; showProfileForm(false); };
+$("pfCancel").onclick = () => $("profileModal").classList.add("hidden");
+$("profileForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const v = {
+    name: $("pfName").value.trim(), phone: $("pfPhone").value.trim(), email: $("pfEmail").value.trim(),
+    country: $("pfCountry").value, state: pfIsIndia() ? $("pfStateSel").value : $("pfState").value.trim(),
+  };
+  // check here first, pointing at the field to fix
+  const fail = (id, msg) => { $("pfErr").textContent = msg; $(id).classList.add("bad"); $(id).focus(); };
+  document.querySelectorAll("#profileForm .bad").forEach(el => el.classList.remove("bad"));
+  if (v.name.length < 2) return fail("pfName", "Enter your full name");
+  if (!/^\+?\d{7,15}$/.test(v.phone.replace(/[\s\-().]/g, ""))) return fail("pfPhone", "Enter a valid contact number (7–15 digits, e.g. +91 98765 43210)");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) return fail("pfEmail", "Enter a valid email address");
+  if (!v.country) return fail("pfCountry", "Choose your country");
+  if (!v.state) return fail(pfIsIndia() ? "pfStateSel" : "pfState", "Choose your state");
+  $("pfSave").disabled = true;
+  try {
+    const r = await (await rawFetch("/api/me/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) })).json().catch(() => ({ ok: false, error: "Couldn't reach the server." }));
+    if (!r.ok) { $("pfErr").textContent = r.error; return; }
+    $("profileModal").classList.add("hidden");
+    toast(pfForced ? "Profile saved. Welcome!" : "Profile updated");
+    const wasForced = pfForced; pfForced = false;
+    await loadConfig();
+    if (wasForced) pollServer();
+  } finally { $("pfSave").disabled = false; }
+});
+document.querySelectorAll("#profileForm input, #profileForm select").forEach(el => el.addEventListener("input", () => el.classList.remove("bad")));
+
 // ---------- New version check ----------
 // A tab left open keeps running the old page after an update; offer a reload instead
 let bootVersion;
@@ -1722,6 +1832,8 @@ async function loadConfig() {
   if (isAdmin) loadRequests(); else $("reqBadge").classList.add("hidden");
   if (cfg.loggedIn) { loadDnc(); refreshLists(); }
   if (me && me.mustChange) showPasswordForm(true);
+  else if (me && me.needsProfile) showProfileForm(true);
+  $("profileBtn").classList.toggle("hidden", !(cfg.accounts && me));
   if (cfg.authMisconfigured) showLogin("This deployment has no APP_PASSWORD yet. Set it in Vercel → Settings → Environment Variables, then redeploy.");
   else if (cfg.authRequired && !cfg.loggedIn) showLogin();
   renderPlatformHints();
@@ -2609,11 +2721,16 @@ function showTemp(username, temp, what) {
   };
   box.scrollIntoView({ behavior: "smooth", block: "center" });
 }
+function contactCell(u) {
+  const p = u.profile || {};
+  if (!p.phone && !p.email) return `<span class="u-contact">${u.mustChange || !u.lastLoginAt ? "" : "profile not filled in yet"}</span>`;
+  return `<span class="u-contact">📞 <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a><br>✉️ <a href="mailto:${esc(p.email)}">${esc(p.email)}</a><br>📍 ${esc([p.state, p.country].filter(Boolean).join(", "))}</span>`;
+}
 function renderUsers(list) {
   const me = cfg.user?.username;
   $("usersBody").innerHTML = list.map(u => `
     <tr>
-      <td><b>${esc(u.name)}</b><span class="you">${u.username === me ? "(you)" : ""}</span><br><span class="hint" style="margin:0">${esc(u.username)}${u.mustChange ? " · must set a new password" : ""}</span></td>
+      <td><b>${esc(u.name)}</b><span class="you">${u.username === me ? "(you)" : ""}</span><br><span class="hint" style="margin:0">${esc(u.username)}${u.mustChange ? " · must set a new password" : ""}</span>${contactCell(u)}</td>
       <td><span class="role ${u.role}">${u.role === "admin" ? "Admin" : "User"}</span></td>
       <td>${accessCell(u)}</td>
       <td>${ago(u.lastLoginAt)}</td>
