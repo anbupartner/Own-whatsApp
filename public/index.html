@@ -299,6 +299,25 @@
   #kpiModal form { max-width: 720px; }
   .kpi-sec { margin-top: 16px; }
   .kpi-sec h3 { display: flex; align-items: center; gap: 8px; }
+  .kpi-runs { overflow-x: hidden; }
+  .kpi-runs table { table-layout: fixed; }
+  .kpi-runs th, .kpi-runs td { padding: 8px 6px; white-space: normal; }
+  .kpi-runs th { text-transform: none; letter-spacing: 0; line-height: 1.25; vertical-align: bottom; }
+  .kpi-runs td:nth-child(n+3) { text-align: right; }
+  .kpi-runs th:nth-child(n+3) { text-align: right; }
+  .kpi-runs td:last-child, .kpi-runs th:last-child { text-align: left; white-space: nowrap; }
+  .kpi-runs .rate-bar { width: 34px; margin-right: 4px; }
+  @media (max-width: 560px) {
+    .kpi-runs table, .kpi-runs tbody { display: block; }
+    .kpi-runs colgroup, .kpi-runs thead { display: none; }
+    .kpi-runs tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    .kpi-runs tr:last-child { border-bottom: none; }
+    .kpi-runs td, .kpi-runs td:nth-child(n+3), .kpi-runs td:last-child { display: block; padding: 0; border: none; text-align: left; white-space: nowrap; }
+    .kpi-runs td::before { content: attr(data-label); display: block; font-size: 11px; color: var(--muted); }
+    .kpi-runs td:first-child { grid-column: 1 / -1; font-weight: 600; }
+    .kpi-runs td:first-child::before { display: none; }
+    .kpi-runs td:last-child { grid-column: span 2; }
+  }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
   .tile { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); min-width: 0; }
   .tile .lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
@@ -3525,19 +3544,21 @@ function renderKpi(st) {
         ${tile("Overall success", `${pct(t.sent, t.sent + t.failed)}%`)}
         ${tile("Skipped / not sent", t.skipped + t.notSent)}
       </div>
-      <div class="table-wrap" style="max-height:240px;margin-top:0"><table>
-        <thead><tr><th>Finished</th><th>How</th><th>Sent</th><th>Delivered</th><th>Read</th><th>Failed</th><th>Skipped / not sent</th><th>Success</th></tr></thead>
+      <div class="table-wrap kpi-runs" style="max-height:240px;margin-top:0"><table>
+        <colgroup><col style="width:21%"><col style="width:17%"><col style="width:9%"><col style="width:12%"><col style="width:9%"><col style="width:9%"><col style="width:10%"><col style="width:13%"></colgroup>
+        <thead><tr><th>Finished</th><th>How</th><th>Sent</th><th>Deliv&shy;ered</th><th>Read</th><th>Failed</th><th>Skipped</th><th>Success</th></tr></thead>
         <tbody>${st.runStats.map(s => { const sr = pct(s.sent, s.sent + s.failed); return `<tr>
-          <td>${new Date(s.finishedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</td>
-          <td>${s.trigger === "scheduled" ? "Scheduled" : "Start now"}${s.outcome !== "finished" ? ` · ${s.outcome}` : ""}</td>
-          <td>${s.sent}</td><td>${s.delivery ? s.delivery.delivered : "—"}</td><td>${s.delivery ? s.delivery.read : "—"}</td><td>${s.failed}</td><td>${s.skipped + s.notSent}</td>
-          <td><span class="rate-bar" aria-hidden="true"><span style="width:${sr}%"></span></span>${sr}%</td></tr>`; }).join("")}</tbody>
+          <td data-label="Finished">${new Date(s.finishedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</td>
+          <td data-label="How">${s.trigger === "scheduled" ? "Scheduled" : "Start now"}${s.outcome !== "finished" ? ` · ${s.outcome}` : ""}</td>
+          <td data-label="Sent">${s.sent}</td><td data-label="Delivered">${s.delivery ? s.delivery.delivered : "—"}</td><td data-label="Read">${s.delivery ? s.delivery.read : "—"}</td><td data-label="Failed">${s.failed}</td><td data-label="Skipped">${s.skipped + s.notSent}</td>
+          <td data-label="Success"><span class="rate-bar" aria-hidden="true"><span style="width:${sr}%"></span></span>${sr}%</td></tr>`; }).join("")}</tbody>
       </table></div>
     </section>`;
   }
   if (!h) h = `<div class="empty" style="margin-top:12px"><span class="title">No runs yet</span>Numbers appear here once this campaign has sent (Start now, or its scheduled time).</div>`;
   $("kpiBody").innerHTML = h;
-  $("kpiFoot").textContent = cfg.deliveryTracking
+  const hasDelivery = Boolean((st.current && st.current.delivery) || st.runStats.some(r => r.delivery));
+  $("kpiFoot").textContent = (cfg.deliveryTracking || hasDelivery)
     ? "“Sent” = WhatsApp accepted the message. “Delivered” and “Read” come from WhatsApp's status updates; Read only counts people who have read receipts on. Runs from before tracking was on show —."
     : "“Sent” = WhatsApp accepted the message. To also see Delivered and Read, an admin can turn on tracking on the Setup page (step 8).";
   const ex = $("kpiExport"); if (ex) ex.onclick = () => exportCampaignResults(st.id);
