@@ -3636,14 +3636,16 @@ function renderKpi(st) {
   $("kpiBody").innerHTML = h;
   const hasDelivery = Boolean((st.current && st.current.delivery) || st.runStats.some(r => r.delivery));
   $("kpiFoot").textContent = st.channel === "telegram"
-    ? "“Sent” = Telegram accepted the message. Who opened and who replied is in the contact list above (Refresh to check again)."
+    ? "“Sent” = Telegram accepted the message. Opened and Replied are counted under Contacts in the last run (Refresh to check again); the Excel report lists each person."
     : (cfg.deliveryTracking || hasDelivery)
     ? "“Sent” = WhatsApp accepted the message. “Delivered” and “Read” come from WhatsApp's status updates; Read only counts people who have read receipts on. Runs from before tracking was on show —."
     : "“Sent” = WhatsApp accepted the message. To also see Delivered and Read, an admin can turn on tracking on the Setup page (step 8).";
 }
 async function loadKpi() {
-  if (!kpiId) return;
-  const r = await api(`/api/campaigns/${kpiId}/stats`);
+  const id = kpiId;
+  if (!id) return;
+  const r = await api(`/api/campaigns/${id}/stats`);
+  if (id !== kpiId) return; // closed, or another campaign opened meanwhile
   if (!r.ok) { $("kpiBody").innerHTML = `<p class="st-failed">${esc(r.error)}</p>`; return; }
   renderKpi(r.stats);
 }
