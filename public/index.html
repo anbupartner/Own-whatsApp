@@ -307,6 +307,27 @@
   .kpi-runs th:nth-child(n+3) { text-align: right; }
   .kpi-runs td:last-child, .kpi-runs th:last-child { text-align: left; white-space: nowrap; }
   .kpi-runs .rate-bar { width: 34px; margin-right: 4px; }
+  /* Performance: who got what */
+  .ppl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .ppl-chips button { font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; font-weight: 600; }
+  .ppl-chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ppl-chips button span { opacity: .75; font-weight: 500; margin-left: 3px; }
+  .ppl-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ppl-tools input { flex: 1; min-width: 160px; }
+  .ppl table td { white-space: normal; }
+  .ppl td.det { color: var(--muted); font-size: 12px; }
+  .res { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; background: var(--line); color: var(--muted); }
+  .res.read { background: var(--ok-soft); color: var(--ok); }
+  .res.delivered { background: var(--accent-soft); color: var(--accent-strong); }
+  .res.undelivered, .res.failed { background: var(--err-soft); color: var(--err); }
+  .res.not_sent { background: var(--warn-soft); color: var(--warn); }
+  .res.replied { background: var(--ok); color: #fff; margin-left: 4px; }
+  @media (max-width: 560px) {
+    .ppl table, .ppl tbody { display: block; }
+    .ppl thead { display: none; }
+    .ppl tr { display: block; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+    .ppl td { display: block; padding: 1px 0; border: none; }
+  }
   @media (max-width: 560px) {
     .kpi-runs table, .kpi-runs tbody { display: block; }
     .kpi-runs colgroup, .kpi-runs thead { display: none; }
@@ -1377,6 +1398,7 @@ This is a quick update from our team. Reply STOP if you don't want these message
       <button type="button" id="kpiClose" aria-label="Close">✕</button>
     </div>
     <div id="kpiBody"></div>
+    <section class="kpi-sec" id="kpiPeople"></section>
     <p class="hint" style="margin-top:14px" id="kpiFoot"></p>
   </form>
 </div>
@@ -2924,7 +2946,7 @@ async function exportCampaignResults(id) {
   const r = await api(`/api/campaigns/${id}/results`);
   if (!r.ok) return alert(r.error);
   const q = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
-  const lines = [["phone", "name", "status", "delivery", "note"].join(","), ...r.results.map(x => [x.phone, x.name, x.status, x.delivery || "", x.deliveryError || x.note].map(q).join(","))];
+  const lines = [["phone", "name", "status", "delivery", "result", "replied", "reply", "note"].join(","), ...r.results.map(x => [x.phone, x.name, x.status, x.delivery || "", PPL_LABEL(x, r.channel, r.tracked), x.replied ? "yes" : "", x.replyText || "", x.deliveryError || x.note].map(q).join(","))];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
   a.download = `${r.name.replace(/[^\w-]+/g, "_")}-results-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -3558,7 +3580,9 @@ function renderKpi(st) {
   if (!h) h = `<div class="empty" style="margin-top:12px"><span class="title">No runs yet</span>Numbers appear here once this campaign has sent (Start now, or its scheduled time).</div>`;
   $("kpiBody").innerHTML = h;
   const hasDelivery = Boolean((st.current && st.current.delivery) || st.runStats.some(r => r.delivery));
-  $("kpiFoot").textContent = (cfg.deliveryTracking || hasDelivery)
+  $("kpiFoot").textContent = st.channel === "telegram"
+    ? "“Sent” = Telegram accepted the message. Who opened and who replied is in the contact list above (Refresh to check again)."
+    : (cfg.deliveryTracking || hasDelivery)
     ? "“Sent” = WhatsApp accepted the message. “Delivered” and “Read” come from WhatsApp's status updates; Read only counts people who have read receipts on. Runs from before tracking was on show —."
     : "“Sent” = WhatsApp accepted the message. To also see Delivered and Read, an admin can turn on tracking on the Setup page (step 8).";
   const ex = $("kpiExport"); if (ex) ex.onclick = () => exportCampaignResults(st.id);
@@ -3574,10 +3598,89 @@ function openKpi(id) {
   $("kpiName").textContent = campaignsById[id]?.name || "";
   $("kpiBody").innerHTML = `<p class="hint">Loading…</p>`;
   $("kpiModal").classList.remove("hidden");
+  ppl = { rows: [], channel: "whatsapp", tracked: false, filter: "all", q: "", note: null };
+  $("kpiPeople").innerHTML = "";
   loadKpi();
+  loadPeople();
   clearInterval(kpiTimer);
   // live numbers while it's open (every 3 s; the popup has no inputs, so nothing gets wiped)
   kpiTimer = setInterval(() => { if (!document.hidden) loadKpi(); }, 3000);
+}
+// ---- Performance: each contact's result in the last completed run ----
+let ppl = { rows: [], channel: "whatsapp", tracked: false, filter: "all", q: "", note: null };
+const PPL_LABEL = (r, ch, tracked) => ({
+  read: "Read (opened)",
+  delivered: "Delivered, not opened",
+  sent: ch === "telegram" ? "Sent, not opened" : tracked ? "Sent, no receipt yet" : "Sent",
+  undelivered: "Not delivered",
+  failed: "Failed",
+  not_sent: "Not sent",
+  skipped: "Skipped (do not contact)",
+})[r.result] || r.result;
+const PPL_FILTERS = [
+  ["all", "All", () => true],
+  ["sent", "Sent", r => ["read", "delivered", "sent", "undelivered"].includes(r.result)],
+  ["read", "Opened", r => r.result === "read"],
+  ["unread", "Not opened", r => r.result === "delivered" || r.result === "sent"],
+  ["replied", "Replied", r => r.replied],
+  ["undelivered", "Not delivered", r => r.result === "undelivered"],
+  ["failed", "Failed", r => r.result === "failed"],
+  ["not_sent", "Not sent", r => r.result === "not_sent" || r.result === "skipped"],
+];
+function pplVisible() {
+  const f = (PPL_FILTERS.find(x => x[0] === ppl.filter) || PPL_FILTERS[0])[2];
+  const q = ppl.q.trim().toLowerCase();
+  return ppl.rows.filter(r => f(r) && (!q || (r.name + " " + r.phone).toLowerCase().includes(q)));
+}
+function renderPeople() {
+  const box = $("kpiPeople");
+  if (!ppl.rows.length) { box.innerHTML = ""; return; }
+  const waOff = ppl.channel === "whatsapp" && !ppl.tracked;
+  const chips = PPL_FILTERS.map(([k, label, fn]) => {
+    const n = ppl.rows.filter(fn).length;
+    if (k !== "all" && !n && !(k === ppl.filter)) return "";
+    return `<button type="button" data-f="${k}" aria-pressed="${ppl.filter === k}">${label}<span>${n}</span></button>`;
+  }).join("");
+  const list = pplVisible();
+  const shown = list.slice(0, 500);
+  box.innerHTML = `<h3 class="sec">Contacts in the last run</h3>
+    ${waOff ? `<p class="hint">Opened, not opened and replied show once an admin turns on tracking on the Setup page (step 8).</p>` : ""}
+    ${ppl.channel === "telegram" ? `<p class="hint">Telegram shows Read when they opened the chat; it has no separate "delivered" tick. Replied = their newest message in the chat came after yours.</p>` : ""}
+    ${ppl.note ? `<p class="hint st-failed">${esc(ppl.note)}</p>` : ""}
+    <div class="ppl-chips" role="group" aria-label="Show">${chips}</div>
+    <div class="ppl-tools"><input type="search" id="pplQ" placeholder="Search name or number" value="${esc(ppl.q)}">
+      <button type="button" id="pplRefresh" title="Check again for new opens and replies">↻ Refresh</button>
+      <button type="button" id="pplExport">⬇ Export this list (CSV)</button></div>
+    <div class="table-wrap ppl" style="max-height:340px"><table>
+      <thead><tr><th>Name</th><th>${ppl.channel === "telegram" ? "Number / user" : "Number"}</th><th>Result</th><th>Details</th></tr></thead>
+      <tbody>${shown.map(r => `<tr><td>${esc(r.name || "—")}</td><td>${esc(r.phone || (ppl.channel === "telegram" ? "Telegram chat" : "—"))}</td>
+        <td><span class="res ${r.result}">${PPL_LABEL(r, ppl.channel, ppl.tracked)}</span>${r.replied ? `<span class="res replied">Replied</span>` : ""}</td>
+        <td class="det">${r.replied && r.replyText ? "“" + esc(r.replyText) + "”" : r.result === "failed" || r.result === "undelivered" ? esc(r.deliveryError || r.note || "") : r.result === "not_sent" || r.result === "skipped" ? esc(r.note || "") : ""}</td></tr>`).join("")
+        || `<tr><td colspan="4" class="hint">No contacts here.</td></tr>`}</tbody>
+    </table></div>
+    ${list.length > shown.length ? `<p class="hint">Showing 500 of ${list.length}. Search or export to see the rest.</p>` : ""}`;
+  box.querySelectorAll(".ppl-chips button").forEach(b => b.onclick = () => { ppl.filter = b.dataset.f; renderPeople(); });
+  const q = $("pplQ");
+  q.oninput = () => { ppl.q = q.value; const pos = q.selectionStart; renderPeople(); const n = $("pplQ"); n.focus(); n.setSelectionRange(pos, pos); };
+  $("pplRefresh").onclick = () => loadPeople(true);
+  $("pplExport").onclick = () => {
+    const qv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [["name", "number", "result", "replied", "reply", "details"].join(","), ...pplVisible().map(r => [r.name, r.phone, PPL_LABEL(r, ppl.channel, ppl.tracked), r.replied ? "yes" : "", r.replyText || "", r.result === "sent" || r.result === "read" || r.result === "delivered" ? "" : (r.deliveryError || r.note || "")].map(qv).join(","))];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv" }));
+    a.download = `${($("kpiName").textContent || "campaign").replace(/[^\w-]+/g, "_")}-${ppl.filter}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
+}
+async function loadPeople(again) {
+  const id = kpiId;
+  if (!id) return;
+  if (again) { const b = $("pplRefresh"); if (b) { b.disabled = true; b.textContent = "Checking…"; } }
+  const r = await api(`/api/campaigns/${id}/results`);
+  if (id !== kpiId) return;
+  if (!r.ok) { $("kpiPeople").innerHTML = `<p class="st-failed">${esc(r.error)}</p>`; return; }
+  ppl = { ...ppl, rows: r.results, channel: r.channel || "whatsapp", tracked: Boolean(r.tracked), note: r.readNote || null };
+  renderPeople();
 }
 function closeKpi() { $("kpiModal").classList.add("hidden"); clearInterval(kpiTimer); kpiId = null; }
 $("kpiClose").onclick = closeKpi;
