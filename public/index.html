@@ -307,27 +307,7 @@
   .kpi-runs th:nth-child(n+3) { text-align: right; }
   .kpi-runs td:last-child, .kpi-runs th:last-child { text-align: left; white-space: nowrap; }
   .kpi-runs .rate-bar { width: 34px; margin-right: 4px; }
-  /* Performance: who got what */
-  .ppl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-  .ppl-chips button { font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; font-weight: 600; }
-  .ppl-chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .ppl-chips button span { opacity: .75; font-weight: 500; margin-left: 3px; }
-  .ppl-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .ppl-tools input { flex: 1; min-width: 160px; }
-  .ppl table td { white-space: normal; }
-  .ppl td.det { color: var(--muted); font-size: 12px; }
-  .res { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; background: var(--line); color: var(--muted); }
-  .res.read { background: var(--ok-soft); color: var(--ok); }
-  .res.delivered { background: var(--accent-soft); color: var(--accent-strong); }
-  .res.undelivered, .res.failed { background: var(--err-soft); color: var(--err); }
-  .res.not_sent { background: var(--warn-soft); color: var(--warn); }
-  .res.replied { background: var(--ok); color: #fff; margin-left: 4px; }
-  @media (max-width: 560px) {
-    .ppl table, .ppl tbody { display: block; }
-    .ppl thead { display: none; }
-    .ppl tr { display: block; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-    .ppl td { display: block; padding: 1px 0; border: none; }
-  }
+  /* Performance: how many got what */
   @media (max-width: 560px) {
     .kpi-runs table, .kpi-runs tbody { display: block; }
     .kpi-runs colgroup, .kpi-runs thead { display: none; }
@@ -2880,7 +2860,7 @@ function renderCampaigns(st) {
         <button data-act="edit" data-id="${id}">⏱ Edit</button>
         <button data-act="kpi" data-id="${id}">📊 Performance</button>
         <button data-act="load" data-id="${id}"${ready(c) ? "" : ` class="primary"`}>Load into page</button>
-        <button data-act="export" data-id="${id}" ${c.lastResultsCount ? "" : "disabled"}>Export last run</button>
+        <button data-act="export" data-id="${id}" ${c.lastResultsCount ? "" : "disabled"} title="Excel report of the last run, one sheet per status">⬇ Report</button>
         <button data-act="delete" data-id="${id}" class="danger" ${c.running ? "disabled title=\"Stop or cancel the run first\"" : ""}>Delete</button>
       </div>
       <details data-id="${c.id}" ${openHistory.has(c.id) ? "open" : ""}><summary class="stats" style="cursor:pointer;margin-top:8px">History</summary>
@@ -2942,15 +2922,91 @@ async function loadCampaignIntoPage(id) {
   $("contactInfo").textContent += ` Loaded from campaign “${r.name}”.${note}`;
 }
 
+// ---- Excel report: tiny .xlsx writer (no library) ----
+const crcTable = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) { // files: [{ name, data: string }] -> Blob (no compression)
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, dosTime, true); h.setUint16(12, dosDate, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(h, name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, dosTime, true); c.setUint16(14, dosDate, true); c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true);
+    c.setUint32(42, offset, true);
+    central.push(c, name);
+    offset += 30 + name.length + data.length;
+  }
+  const size = central.reduce((t, x) => t + x.byteLength, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, size, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, e], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function xlsxBlob(sheets) { // sheets: [{ name, widths: [..], rows: [[cell..]..] }] ; first row of each sheet is bold
+  const x = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+  const col = (i) => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const sheetXml = (sh) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${
+    sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${
+    sh.rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => {
+      const ref = col(ci) + (ri + 1), st = ri === 0 ? ' s="1"' : "";
+      return typeof v === "number" ? `<c r="${ref}"${st}><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+    }).join("")}</row>`).join("")}</sheetData></worksheet>`;
+  const files = [
+    { name: "[Content_Types].xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${
+      sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>` },
+    { name: "_rels/.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: "xl/workbook.xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${
+      sheets.map((sh, i) => `<sheet name="${x(sh.name.replace(/[[\]:*?/\\]/g, " ").slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${
+      sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: "xl/styles.xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>` },
+    ...sheets.map((sh, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(sh) })),
+  ];
+  return zipStore(files);
+}
+// Fresh report of the last run: Summary + one sheet per status
 async function exportCampaignResults(id) {
   const r = await api(`/api/campaigns/${id}/results`);
   if (!r.ok) return alert(r.error);
-  const q = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
-  const lines = [["phone", "name", "status", "delivery", "result", "replied", "reply", "note"].join(","), ...r.results.map(x => [x.phone, x.name, x.status, x.delivery || "", PPL_LABEL(x, r.channel, r.tracked), x.replied ? "yes" : "", x.replyText || "", x.deliveryError || x.note].map(q).join(","))];
+  const ch = r.channel || "whatsapp", tracked = Boolean(r.tracked);
+  const head = ["Name", ch === "telegram" ? "Number / user" : "Number", "Result", "Replied", "Reply", "Details"];
+  const row = (x) => [x.name || "", x.phone || (ch === "telegram" ? "Telegram chat" : ""), PPL_LABEL(x, ch, tracked), x.replied ? "Yes" : "", x.replyText || "",
+    x.result === "failed" || x.result === "undelivered" || x.result === "not_sent" || x.result === "skipped" ? (x.deliveryError || x.note || "") : ""];
+  const widths = [24, 18, 24, 9, 40, 50];
+  const waOff = ch === "whatsapp" && !tracked;
+  const groups = PPL_FILTERS.filter(([k]) => !(waOff && (k === "read" || k === "unread" || k === "replied")));
+  const when = new Date().toLocaleString();
+  const summary = [["Report", r.name], ["Channel", ch === "telegram" ? "Telegram" : "WhatsApp"], ["Downloaded", when],
+    ["", ""], ["Status", "Contacts"], ...groups.map(([k, label, fn]) => [k === "all" ? "All contacts" : label, r.results.filter(fn).length])];
+  if (waOff) summary.push(["", ""], ["Note", "Opened / not opened / replied need delivery tracking (Setup step 8)."]);
+  const sheets = [{ name: "Summary", widths: [22, 40], rows: [["Item", "Value"], ...summary] },
+    ...groups.map(([k, label, fn]) => {
+      const list = r.results.filter(fn).map(row);
+      return { name: k === "all" ? "All contacts" : label, widths, rows: [head, ...(list.length ? list : [["None"]])] };
+    })];
+  const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}-${p2(d.getMinutes())}`;
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
-  a.download = `${r.name.replace(/[^\w-]+/g, "_")}-results-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.href = URL.createObjectURL(xlsxBlob(sheets));
+  a.download = `${r.name.replace(/[^\w-]+/g, "_")}-report-${stamp}.xlsx`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 async function pollServer() {
@@ -3554,7 +3610,6 @@ function renderKpi(st) {
       ${last.note ? `<p class="st-failed" style="font-size:13px">${esc(last.note)}</p>` : ""}
       ${failuresHtml(st.lastFailures)}
       ${last.delivery ? failuresHtml(last.delivery.reasons, "Why messages weren't delivered") : ""}
-      <div class="row" style="margin-top:10px"><button type="button" id="kpiExport">⬇ Export last run (CSV)</button></div>
     </section>`;
   }
   if (st.runStats.length > 1 || (st.runStats.length && !st.current)) {
@@ -3585,7 +3640,6 @@ function renderKpi(st) {
     : (cfg.deliveryTracking || hasDelivery)
     ? "“Sent” = WhatsApp accepted the message. “Delivered” and “Read” come from WhatsApp's status updates; Read only counts people who have read receipts on. Runs from before tracking was on show —."
     : "“Sent” = WhatsApp accepted the message. To also see Delivered and Read, an admin can turn on tracking on the Setup page (step 8).";
-  const ex = $("kpiExport"); if (ex) ex.onclick = () => exportCampaignResults(st.id);
 }
 async function loadKpi() {
   if (!kpiId) return;
@@ -3627,50 +3681,28 @@ const PPL_FILTERS = [
   ["failed", "Failed", r => r.result === "failed"],
   ["not_sent", "Not sent", r => r.result === "not_sent" || r.result === "skipped"],
 ];
-function pplVisible() {
-  const f = (PPL_FILTERS.find(x => x[0] === ppl.filter) || PPL_FILTERS[0])[2];
-  const q = ppl.q.trim().toLowerCase();
-  return ppl.rows.filter(r => f(r) && (!q || (r.name + " " + r.phone).toLowerCase().includes(q)));
-}
 function renderPeople() {
   const box = $("kpiPeople");
   if (!ppl.rows.length) { box.innerHTML = ""; return; }
   const waOff = ppl.channel === "whatsapp" && !ppl.tracked;
-  const chips = PPL_FILTERS.map(([k, label, fn]) => {
+  const show = { all: 1, sent: 1, read: !waOff, unread: !waOff, replied: !waOff };
+  const tiles = PPL_FILTERS.map(([k, label, fn]) => {
     const n = ppl.rows.filter(fn).length;
-    if (k !== "all" && !n && !(k === ppl.filter)) return "";
-    return `<button type="button" data-f="${k}" aria-pressed="${ppl.filter === k}">${label}<span>${n}</span></button>`;
+    if (!show[k] && !n) return "";
+    const color = k === "read" || k === "replied" || k === "sent" ? "c-ok" : k === "failed" || k === "undelivered" ? "c-err" : "";
+    return tile(k === "all" ? "Contacts" : label, n, k === "all" ? "" : `${pct(n, ppl.rows.length)}% of contacts`, color);
   }).join("");
-  const list = pplVisible();
-  const shown = list.slice(0, 500);
   box.innerHTML = `<h3 class="sec">Contacts in the last run</h3>
     ${waOff ? `<p class="hint">Opened, not opened and replied show once an admin turns on tracking on the Setup page (step 8).</p>` : ""}
-    ${ppl.channel === "telegram" ? `<p class="hint">Telegram shows Read when they opened the chat; it has no separate "delivered" tick. Replied = their newest message in the chat came after yours.</p>` : ""}
+    ${ppl.channel === "telegram" ? `<p class="hint">Telegram has no separate "delivered" tick: a message is opened or not yet. Replied = their newest message in the chat came after yours.</p>` : ""}
     ${ppl.note ? `<p class="hint st-failed">${esc(ppl.note)}</p>` : ""}
-    <div class="ppl-chips" role="group" aria-label="Show">${chips}</div>
-    <div class="ppl-tools"><input type="search" id="pplQ" placeholder="Search name or number" value="${esc(ppl.q)}">
+    <div class="tiles ppl-tiles">${tiles}</div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
       <button type="button" id="pplRefresh" title="Check again for new opens and replies">↻ Refresh</button>
-      <button type="button" id="pplExport">⬇ Export this list (CSV)</button></div>
-    <div class="table-wrap ppl" style="max-height:340px"><table>
-      <thead><tr><th>Name</th><th>${ppl.channel === "telegram" ? "Number / user" : "Number"}</th><th>Result</th><th>Details</th></tr></thead>
-      <tbody>${shown.map(r => `<tr><td>${esc(r.name || "—")}</td><td>${esc(r.phone || (ppl.channel === "telegram" ? "Telegram chat" : "—"))}</td>
-        <td><span class="res ${r.result}">${PPL_LABEL(r, ppl.channel, ppl.tracked)}</span>${r.replied ? `<span class="res replied">Replied</span>` : ""}</td>
-        <td class="det">${r.replied && r.replyText ? "“" + esc(r.replyText) + "”" : r.result === "failed" || r.result === "undelivered" ? esc(r.deliveryError || r.note || "") : r.result === "not_sent" || r.result === "skipped" ? esc(r.note || "") : ""}</td></tr>`).join("")
-        || `<tr><td colspan="4" class="hint">No contacts here.</td></tr>`}</tbody>
-    </table></div>
-    ${list.length > shown.length ? `<p class="hint">Showing 500 of ${list.length}. Search or export to see the rest.</p>` : ""}`;
-  box.querySelectorAll(".ppl-chips button").forEach(b => b.onclick = () => { ppl.filter = b.dataset.f; renderPeople(); });
-  const q = $("pplQ");
-  q.oninput = () => { ppl.q = q.value; const pos = q.selectionStart; renderPeople(); const n = $("pplQ"); n.focus(); n.setSelectionRange(pos, pos); };
+      <button type="button" id="pplExport" title="Fresh report: a Summary sheet plus one sheet per status">⬇ Download report (Excel)</button>
+    </div>`;
   $("pplRefresh").onclick = () => loadPeople(true);
-  $("pplExport").onclick = () => {
-    const qv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [["name", "number", "result", "replied", "reply", "details"].join(","), ...pplVisible().map(r => [r.name, r.phone, PPL_LABEL(r, ppl.channel, ppl.tracked), r.replied ? "yes" : "", r.replyText || "", r.result === "sent" || r.result === "read" || r.result === "delivered" ? "" : (r.deliveryError || r.note || "")].map(qv).join(","))];
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv" }));
-    a.download = `${($("kpiName").textContent || "campaign").replace(/[^\w-]+/g, "_")}-${ppl.filter}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-  };
+  $("pplExport").onclick = () => exportCampaignResults(kpiId);
 }
 async function loadPeople(again) {
   const id = kpiId;
